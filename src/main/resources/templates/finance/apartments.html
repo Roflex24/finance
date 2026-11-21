@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Квартиры — Авито и Циан</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; background: #0c0e17; color: #eff1fa; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 20% 0, #26233e 0, transparent 55%); }
+    main { max-width: 1120px; margin: auto; padding: 48px 24px 80px; }
+    nav { display: flex; justify-content: space-between; gap: 20px; align-items: center; margin-bottom: 80px; }
+    nav a { color: #bfc4d8; text-decoration: none; padding: 10px 0; }
+    .brand { font-weight: 650; color: #f2f3fa; }
+    .eyebrow { color: #a59bff; text-transform: uppercase; font-size: 12px; letter-spacing: .16em; }
+    h1 { font-size: clamp(36px, 6vw, 60px); letter-spacing: -.04em; margin: 16px 0; }
+    .intro { color: #a8aec6; line-height: 1.7; max-width: 640px; font-size: 17px; }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 40px; }
+    .card { display: flex; flex-direction: column; min-height: 310px; padding: 32px; border: 1px solid #33364c; border-radius: 24px; background: #171a28; color: inherit; text-decoration: none; transition: border-color .2s, transform .2s; }
+    .card:hover { transform: translateY(-4px); border-color: #a59bff; }
+    a:focus-visible { outline: 3px solid #a59bff; outline-offset: 6px; }
+    .icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; font-size: 26px; background: #302a49; color: #b6a6ff; }
+    .cian .icon { background: #193054; color: #75b0ff; }
+    h2 { font-size: 28px; margin: 24px 0 12px; }
+    .card p { color: #a8aec6; line-height: 1.65; margin: 0 0 32px; }
+    .open { margin-top: auto; color: #c1b6ff; font-weight: 600; }
+    .cian .open { color: #8cbbff; }
+    .note { color: #8189a5; font-size: 13px; margin-top: 24px; line-height: 1.7; }
+    @media (max-width: 650px) { main { padding: 24px 18px; } nav { margin-bottom: 48px; } .cards { grid-template-columns: 1fr; } .card { min-height: 280px; padding: 26px; } }
+    @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+  </style>
+</head>
+<body>
+<main>
+  <nav aria-label="Навигация"><span class="brand">Квартиры</span><a href="/page/finance">← Финансы</a></nav>
+  <div class="eyebrow">Поиск недвижимости</div>
+  <h1>Выберите площадку</h1>
+  <p class="intro">Собирайте объявления, изучайте квартиры на карте и сравнивайте предложения с помощью AI.</p>
+  <div class="cards">
+    <a class="card" href="/page/avito">
+      <span class="icon" aria-hidden="true">А</span>
+      <h2>Авито</h2>
+      <p>Поиск и загрузка объявлений Авито, ручное обновление квартир, карта и анализ сохранённых предложений.</p>
+      <span class="open">Открыть Авито →</span>
+    </a>
+    <a class="card cian" href="/page/cian">
+      <span class="icon" aria-hidden="true">Ц</span>
+      <h2>Циан</h2>
+      <p>Поиск и загрузка объявлений Циан, ручное обновление квартир, карта и анализ сохранённых предложений.</p>
+      <span class="open">Открыть Циан →</span>
+    </a>
+  </div>
+  <p class="note">У каждой площадки своя база объявлений. Город и фильтры задаются на странице поиска выбранной площадки.</p>
+</main>
+</body>
+</html>

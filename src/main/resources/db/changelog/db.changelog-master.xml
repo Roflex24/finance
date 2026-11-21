@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+    <include file="db/changelog/20260528-1-initial-schema.xml"/>
+    <include file="db/changelog/20260528-3-fix-key-rates-structure.xml"/>
+    <include file="db/changelog/20261102-1-avito-search-filters.xml"/>
+    <include file="db/changelog/20261102-2-cian-search-filters.xml"/>
+    <include file="db/changelog/20261102-3-apartment-description.xml"/>
+    <include file="db/changelog/20261112-1-apartment-registry-check.xml"/>
+</databaseChangeLog>

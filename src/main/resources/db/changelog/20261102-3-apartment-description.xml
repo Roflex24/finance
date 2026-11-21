@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+    <changeSet id="20261102-3-apartments-description" author="finance">
+        <preConditions onFail="MARK_RAN"><not><columnExists tableName="apartments" columnName="description"/></not></preConditions>
+        <addColumn tableName="apartments"><column name="description" type="TEXT"/></addColumn>
+    </changeSet>
+    <changeSet id="20261102-3-cian_apartments-description" author="finance">
+        <preConditions onFail="MARK_RAN"><not><columnExists tableName="cian_apartments" columnName="description"/></not></preConditions>
+        <addColumn tableName="cian_apartments"><column name="description" type="TEXT"/></addColumn>
+    </changeSet>
+</databaseChangeLog>

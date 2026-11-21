@@ -1,0 +1,2089 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Финансовый менеджер</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        /* ── Tokens ──────────────────────────────────────────────── */
+        :root {
+            --bg:           #060C1A;
+            --bg2:          #0B1326;
+            --surface:      rgba(255,255,255,0.042);
+            --surface-hover:rgba(255,255,255,0.072);
+            --border:       rgba(255,255,255,0.08);
+            --border-lit:   rgba(99,102,241,0.35);
+
+            --indigo:       #6366F1;
+            --indigo-soft:  rgba(99,102,241,0.18);
+            --indigo-glow:  rgba(99,102,241,0.32);
+            --emerald:      #10B981;
+            --emerald-soft: rgba(16,185,129,0.15);
+            --amber:        #F59E0B;
+            --amber-soft:   rgba(245,158,11,0.15);
+            --rose:         #F43F5E;
+            --rose-soft:    rgba(244,63,94,0.13);
+            --sky:          #38BDF8;
+            --violet:       #A78BFA;
+            --violet-soft:  rgba(167,139,250,0.15);
+
+            --text:         #F0F4FF;
+            --text-2:       #B8C8E0;
+            --text-3:       #6B7E99;
+
+            --font-display: 'Syne', sans-serif;
+            --font-ui:      'Inter', sans-serif;
+            --font-num:     'JetBrains Mono', monospace;
+
+            --radius-sm:    10px;
+            --radius:       16px;
+            --radius-lg:    22px;
+            --radius-xl:    30px;
+        }
+
+        /* ── Reset ────────────────────────────────────────────────── */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: var(--font-ui);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        /* ── Aurora background ────────────────────────────────────── */
+        .aurora {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .aurora-blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.28;
+            animation: drift 18s ease-in-out infinite alternate;
+        }
+        .aurora-blob:nth-child(1) {
+            width: 700px; height: 500px;
+            background: radial-gradient(circle, #6366F1 0%, transparent 70%);
+            top: -150px; left: -100px;
+            animation-duration: 20s;
+        }
+        .aurora-blob:nth-child(2) {
+            width: 500px; height: 500px;
+            background: radial-gradient(circle, #10B981 0%, transparent 70%);
+            top: 40%; right: -120px;
+            animation-duration: 25s;
+            animation-delay: -8s;
+            opacity: 0.18;
+        }
+        .aurora-blob:nth-child(3) {
+            width: 400px; height: 400px;
+            background: radial-gradient(circle, #38BDF8 0%, transparent 70%);
+            bottom: -80px; left: 35%;
+            animation-duration: 22s;
+            animation-delay: -4s;
+            opacity: 0.14;
+        }
+        @keyframes drift {
+            from { transform: translate(0, 0) scale(1); }
+            to   { transform: translate(60px, 40px) scale(1.12); }
+        }
+
+        /* ── Layout ───────────────────────────────────────────────── */
+        .layout {
+            position: relative;
+            z-index: 1;
+            max-width: 1380px;
+            margin: 0 auto;
+            padding: 28px 24px 80px;
+        }
+
+        /* ── Glass utility ────────────────────────────────────────── */
+        .glass {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        /* ── Navigation bar ───────────────────────────────────────── */
+        .nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 22px;
+            border-radius: var(--radius-lg);
+            margin-bottom: 32px;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .nav-icon {
+            width: 42px; height: 42px;
+            border-radius: 12px;
+            background: linear-gradient(145deg, var(--indigo), #4F46E5);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff;
+            font-size: 1rem;
+            box-shadow: 0 0 0 1px rgba(99,102,241,0.4), 0 8px 24px rgba(99,102,241,0.35);
+        }
+        .nav-title {
+            font-family: var(--font-display);
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: var(--text);
+            letter-spacing: -0.01em;
+        }
+        .nav-sub {
+            font-size: 0.72rem;
+            color: var(--text-2);
+            font-weight: 400;
+            margin-top: 1px;
+            letter-spacing: 0.02em;
+        }
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn-ghost {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-2);
+            padding: 9px 18px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font-ui);
+            font-size: 0.82rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            transition: all 0.2s;
+            letter-spacing: 0.01em;
+        }
+        .btn-ghost:hover {
+            background: var(--surface-hover);
+            border-color: var(--border-lit);
+            color: var(--text);
+        }
+
+        /* ── Hero balance ─────────────────────────────────────────── */
+        .hero {
+            text-align: center;
+            padding: 52px 24px 40px;
+            border-radius: var(--radius-xl);
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg,
+            rgba(99,102,241,0.08) 0%,
+            rgba(16,185,129,0.04) 50%,
+            rgba(56,189,248,0.06) 100%);
+            pointer-events: none;
+        }
+        .hero-eyebrow {
+            font-size: 0.65rem;
+            font-weight: 600;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--indigo);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .hero-eyebrow::before,
+        .hero-eyebrow::after {
+            content: '';
+            display: block;
+            width: 28px;
+            height: 1px;
+            background: var(--indigo);
+            opacity: 0.5;
+        }
+        .hero-amount {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: clamp(2.8rem, 6vw, 5rem);
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1;
+            color: #FFFFFF;
+            margin-bottom: 20px;
+            transition: all 0.6s cubic-bezier(0.23,1,0.32,1);
+        }
+        .hero-trend {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-num);
+            font-size: 0.82rem;
+            font-weight: 600;
+            padding: 8px 18px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text-2);
+            letter-spacing: 0.01em;
+        }
+        .trend-up   { color: var(--emerald); border-color: rgba(16,185,129,0.25); background: rgba(16,185,129,0.08); }
+        .trend-down { color: var(--rose);    border-color: rgba(244,63,94,0.25);  background: rgba(244,63,94,0.08);  }
+        .trend-eq   { color: var(--text-2); }
+
+        /* ── History controls ─────────────────────────────────────── */
+        .controls-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 14px 20px;
+            border-radius: var(--radius);
+            margin-bottom: 24px;
+        }
+        .controls-left, .controls-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .controls-label {
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--text-2);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .controls-label i { color: var(--indigo); font-size: 0.75rem; }
+        select.history-select {
+            padding: 9px 36px 9px 14px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-family: var(--font-ui);
+            font-size: 0.82rem;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            min-width: 240px;
+            transition: border-color 0.2s;
+        }
+        select.history-select:focus { outline: none; border-color: var(--indigo); }
+        select.history-select option { background: #0D1529; color: var(--text); }
+        .history-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(245,158,11,0.12);
+            border: 1px solid rgba(245,158,11,0.25);
+            color: var(--amber);
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        /* ── Buttons ──────────────────────────────────────────────── */
+        .btn-primary {
+            background: linear-gradient(135deg, var(--indigo) 0%, #4F46E5 100%);
+            color: #fff;
+            border: none;
+            padding: 9px 20px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font-ui);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+            box-shadow: 0 4px 14px rgba(99,102,241,0.3);
+        }
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(99,102,241,0.45);
+        }
+        .btn-primary:disabled { opacity: 0.38; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border-lit);
+            color: #A5B4FC;
+            padding: 9px 18px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font-ui);
+            font-size: 0.82rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+        .btn-outline:hover {
+            background: var(--indigo-soft);
+            border-color: var(--indigo);
+            color: #fff;
+        }
+        .btn-muted {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-2);
+            padding: 8px 16px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font-ui);
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.2s;
+        }
+        .btn-muted:hover { background: var(--surface-hover); color: var(--text); }
+
+        /* ── Chart grid ───────────────────────────────────────────── */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .chart-card {
+            padding: 24px 24px 20px;
+            border-radius: var(--radius-lg);
+            transition: transform 0.25s, box-shadow 0.25s;
+        }
+        .chart-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+        }
+        .full-chart-card {
+            padding: 26px 28px 24px;
+            border-radius: var(--radius-lg);
+            margin-bottom: 20px;
+        }
+        .chart-header { margin-bottom: 20px; }
+        .chart-title {
+            font-family: var(--font-display);
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-bottom: 4px;
+        }
+        .chart-title .ct-icon {
+            width: 28px; height: 28px;
+            border-radius: 8px;
+            background: var(--indigo-soft);
+            display: flex; align-items: center; justify-content: center;
+            color: var(--indigo);
+            font-size: 0.72rem;
+        }
+        .chart-sub { font-size: 0.74rem; color: var(--text-3); padding-left: 37px; }
+        .donut-wrap {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+            aspect-ratio: 1;
+        }
+        .donut-wrap canvas {
+            position: absolute; inset: 0;
+            width: 100% !important; height: 100% !important;
+        }
+        .current-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(16,185,129,0.12);
+            border: 1px solid rgba(16,185,129,0.25);
+            color: var(--emerald);
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 3px 10px;
+            border-radius: 999px;
+            margin-left: 8px;
+            vertical-align: middle;
+        }
+        .current-badge::before {
+            content: '';
+            display: inline-block;
+            width: 5px; height: 5px;
+            border-radius: 50%;
+            background: var(--emerald);
+            animation: pulse-dot 1.8s ease-in-out infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.7); }
+        }
+
+        /* ── Section ──────────────────────────────────────────────── */
+        .section {
+            padding: 26px 28px;
+            border-radius: var(--radius-lg);
+            margin-bottom: 20px;
+        }
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 22px;
+            padding-bottom: 18px;
+            border-bottom: 1px solid var(--border);
+        }
+        .section-title {
+            font-family: var(--font-display);
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .section-title .st-icon {
+            width: 30px; height: 30px;
+            border-radius: 8px;
+            background: var(--indigo-soft);
+            display: flex; align-items: center; justify-content: center;
+            color: var(--indigo);
+            font-size: 0.74rem;
+        }
+
+        /* ── Table ────────────────────────────────────────────────── */
+        .accounts-table, .cashback-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+        }
+        .accounts-table th, .cashback-table th {
+            text-align: left;
+            padding: 0 10px 12px 10px;
+            font-size: 0.67rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-3);
+            border-bottom: 1px solid var(--border);
+        }
+        .accounts-table th:first-child, .cashback-table th:first-child { padding-left: 0; }
+        .accounts-table td, .cashback-table td {
+            padding: 14px 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            vertical-align: middle;
+        }
+        .accounts-table td:first-child { padding-left: 0; }
+        .accounts-table tbody tr.expandable-row {
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .accounts-table tbody tr.expandable-row:hover td {
+            background: var(--surface-hover);
+        }
+        .accounts-table tbody tr.expandable-row:hover td:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+        .accounts-table tbody tr.expandable-row:hover td:last-child  { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+
+        .bank-name {
+            font-weight: 600;
+            color: var(--text);
+        }
+        .amount-cell {
+            font-family: var(--font-num);
+            font-weight: 600;
+            font-size: 0.88rem;
+            color: var(--text);
+        }
+        .type-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+        }
+        .type-card       { background: rgba(56,189,248,0.12); color: var(--sky); border: 1px solid rgba(56,189,248,0.2); }
+        .type-deposit    { background: var(--emerald-soft);   color: var(--emerald); border: 1px solid rgba(16,185,129,0.25); }
+        .type-savings    { background: var(--violet-soft);    color: var(--violet);  border: 1px solid rgba(167,139,250,0.25); }
+        .type-investment { background: var(--amber-soft);     color: var(--amber);   border: 1px solid rgba(245,158,11,0.25); }
+        .comment-cell { color: var(--text-2); font-size: 0.8rem; }
+
+        /* Expand icon */
+        .expand-icon { color: var(--text-3); font-size: 0.72rem; transition: transform 0.22s; display: inline-block; }
+        .expand-icon.rotated { transform: rotate(90deg); color: var(--indigo); }
+
+        /* Action buttons */
+        .action-btns { display: flex; gap: 4px; }
+        .act-btn {
+            width: 30px; height: 30px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 0.78rem;
+            display: flex; align-items: center; justify-content: center;
+            transition: all 0.18s;
+            background: transparent;
+        }
+        .act-btn-cash  { color: var(--emerald); }
+        .act-btn-cash:hover  { background: var(--emerald-soft); color: var(--emerald); }
+        .act-btn-edit  { color: #818CF8; }
+        .act-btn-edit:hover  { background: var(--indigo-soft); color: #A5B4FC; }
+        .act-btn-del   { color: var(--rose); }
+        .act-btn-del:hover   { background: var(--rose-soft); color: var(--rose); }
+
+        /* Expand row */
+        .detail-row { display: none; }
+        .detail-row.show { display: table-row; }
+        .detail-cell {
+            padding: 0 !important;
+            border-bottom: none !important;
+        }
+        .detail-inner {
+            margin: 0 0 12px 24px;
+            padding: 18px 20px;
+            border-radius: var(--radius);
+            background: rgba(99,102,241,0.04);
+            border: 1px solid rgba(99,102,241,0.12);
+        }
+        .deposit-info-grid {
+            display: flex;
+            gap: 28px;
+            flex-wrap: wrap;
+        }
+        .di-item { display: flex; flex-direction: column; gap: 3px; }
+        .di-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); font-weight: 600; }
+        .di-value { font-size: 0.88rem; font-weight: 600; color: var(--text); font-family: var(--font-num); }
+        .di-value.em { color: var(--emerald); }
+
+        /* Cashbacks list */
+        .cashbacks-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-3);
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .cashbacks-label i { color: var(--emerald); }
+        .cashback-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .cashback-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            background: rgba(16,185,129,0.08);
+            border: 1px solid rgba(16,185,129,0.2);
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--text-2);
+        }
+        .cashback-chip .pct {
+            font-family: var(--font-num);
+            font-weight: 700;
+            color: var(--emerald);
+        }
+        .cashback-chip .chip-actions { display: flex; gap: 2px; margin-left: 2px; }
+        .chip-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text-3);
+            font-size: 0.72rem;
+            padding: 2px 4px;
+            border-radius: 4px;
+            transition: all 0.15s;
+        }
+        .chip-btn:hover { color: var(--text); background: var(--surface-hover); }
+
+        /* Securities (investment) */
+        .securities-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-3);
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 7px;
+        }
+        .securities-label i { color: var(--amber); }
+        .securities-label .add-security-btn {
+            display: inline-flex; align-items: center; gap: 5px;
+            background: var(--amber-soft); color: var(--amber);
+            border: 1px solid rgba(245,158,11,0.25);
+            border-radius: var(--radius-sm);
+            padding: 4px 10px;
+            font-size: 0.7rem; font-weight: 700;
+            text-transform: none; letter-spacing: 0;
+            cursor: pointer; transition: all 0.15s;
+        }
+        .securities-label .add-security-btn:hover { background: rgba(245,158,11,0.22); }
+        .securities-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+        .securities-table th {
+            text-align: left; padding: 0 8px 8px 0;
+            font-size: 0.64rem; font-weight: 600; text-transform: uppercase;
+            letter-spacing: 0.07em; color: var(--text-3);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .securities-table td {
+            padding: 9px 8px 9px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            color: var(--text-2);
+            vertical-align: middle;
+        }
+        .securities-table tr:last-child td { border-bottom: none; }
+        .sec-type-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 9px; border-radius: 999px;
+            font-size: 0.66rem; font-weight: 700;
+        }
+        .sec-type-stock          { background: rgba(56,189,248,0.12); color: var(--sky); }
+        .sec-type-bond           { background: var(--emerald-soft); color: var(--emerald); }
+        .sec-type-etf            { background: var(--indigo-soft); color: #A5B4FC; }
+        .sec-type-currency_metal { background: var(--violet-soft); color: var(--violet); }
+        .sec-ticker { font-weight: 700; color: var(--text); }
+        .sec-value  { font-family: var(--font-num); font-weight: 600; color: var(--text); }
+        .sec-bond-detail { font-size: 0.7rem; color: var(--text-3); }
+
+        /* Cashback summary */
+        .cashback-badge-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 7px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            background: var(--amber-soft);
+            border: 1px solid rgba(245,158,11,0.2);
+            color: var(--amber);
+            font-family: var(--font-num);
+            margin: 2px;
+        }
+        .best-pct { font-family: var(--font-num); font-weight: 700; color: var(--emerald); font-size: 0.88rem; }
+
+        /* ── Modals ───────────────────────────────────────────────── */
+        .modal {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(4,8,20,0.75);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal.active { display: flex; animation: modal-in 0.22s ease; }
+        @keyframes modal-in {
+            from { opacity: 0; transform: scale(0.97); }
+            to   { opacity: 1; transform: scale(1); }
+        }
+        .modal-content {
+            background: #0F1729;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            padding: 30px;
+            max-width: 520px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 40px 100px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04);
+        }
+        .modal-content.wide { max-width: 760px; }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        .modal-header h3 {
+            font-family: var(--font-display);
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+        .close-modal {
+            width: 30px; height: 30px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text-2);
+            cursor: pointer;
+            font-size: 1rem;
+            display: flex; align-items: center; justify-content: center;
+            transition: all 0.15s;
+            line-height: 1;
+        }
+        .close-modal:hover { background: var(--surface-hover); color: var(--text); }
+
+        .form-group { margin-bottom: 16px; }
+        .form-group label {
+            display: block;
+            margin-bottom: 7px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-2);
+            letter-spacing: 0.01em;
+        }
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: rgba(255,255,255,0.03);
+            color: var(--text);
+            font-family: var(--font-ui);
+            font-size: 0.88rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        /* ── Date input dark styling ──────────────────────────────── */
+        .form-group input[type="date"] {
+            color-scheme: dark;
+            appearance: none;
+            -webkit-appearance: none;
+        }
+        .form-group input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1) brightness(0.7);
+            cursor: pointer;
+            opacity: 0.6;
+            transition: opacity 0.2s;
+        }
+        .form-group input[type="date"]::-webkit-calendar-picker-indicator:hover {
+            opacity: 1;
+        }
+        .form-group input[type="date"]::-webkit-datetime-edit {
+            color: var(--text);
+        }
+        .form-group input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+            color: var(--text);
+        }
+        .form-group input[type="date"]::-webkit-datetime-edit-text {
+            color: var(--text-2);
+        }
+        .form-group input[type="date"]::-webkit-datetime-edit-month-field,
+        .form-group input[type="date"]::-webkit-datetime-edit-day-field,
+        .form-group input[type="date"]::-webkit-datetime-edit-year-field {
+            color: var(--text);
+        }
+        .form-group input[type="date"]::-webkit-datetime-edit-month-field:focus,
+        .form-group input[type="date"]::-webkit-datetime-edit-day-field:focus,
+        .form-group input[type="date"]::-webkit-datetime-edit-year-field:focus {
+            background: var(--indigo);
+            color: #fff;
+            border-radius: 3px;
+        }
+        .form-group select option { background: #0F1729; }
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--indigo);
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+        .deposit-fields {
+            background: rgba(16,185,129,0.04);
+            border: 1px solid rgba(16,185,129,0.15);
+            border-radius: var(--radius);
+            padding: 18px;
+            margin-bottom: 4px;
+        }
+        .deposit-fields-title {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--emerald);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .type-locked-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: var(--surface);
+            color: var(--text-3);
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 6px;
+            margin-left: 8px;
+        }
+
+        /* ── States ───────────────────────────────────────────────── */
+        .loader-state {
+            text-align: center;
+            padding: 50px 20px;
+            color: var(--text-3);
+            font-size: 0.85rem;
+        }
+        .loader-state i { font-size: 1.3rem; margin-bottom: 10px; display: block; color: var(--indigo); }
+        .empty-state {
+            text-align: center;
+            padding: 56px 20px;
+            color: var(--text-3);
+        }
+        .empty-state i { font-size: 2rem; margin-bottom: 12px; display: block; opacity: 0.4; }
+        .empty-state p { font-size: 0.88rem; }
+
+        /* ── Toast ────────────────────────────────────────────────── */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            padding: 12px 20px;
+            border-radius: var(--radius);
+            font-size: 0.84rem;
+            font-weight: 500;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            z-index: 2000;
+            border: 1px solid;
+            backdrop-filter: blur(20px);
+            animation: toast-in 0.28s ease;
+            max-width: 340px;
+        }
+        @keyframes toast-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .toast.success { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.3); color: #6EE7B7; }
+        .toast.error   { background: rgba(244,63,94,0.12);  border-color: rgba(244,63,94,0.3);  color: #FDA4AF; }
+        .toast.warning { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.3); color: #FCD34D; }
+        .toast.info    { background: rgba(99,102,241,0.12); border-color: rgba(99,102,241,0.3); color: #A5B4FC; }
+
+        /* ── Global loader ────────────────────────────────────────── */
+        .global-loader {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(6,12,26,0.9);
+            border: 1px solid var(--border);
+            color: var(--text-2);
+            padding: 16px 28px;
+            border-radius: var(--radius);
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.85rem;
+            backdrop-filter: blur(20px);
+        }
+        .global-loader i { color: var(--indigo); }
+        .fa-pulse { animation: fa-pulse 1s ease infinite; }
+        @keyframes fa-pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+
+        /* ── Scrollbar (global) ───────────────────────────────────── */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.35); border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(99,102,241,0.6); }
+        * { scrollbar-width: thin; scrollbar-color: rgba(99,102,241,0.35) transparent; }
+
+        /* ── Scrollbar (cashback container) ──────────────────────── */
+        #cashbackSummaryContainer {
+            max-height: 340px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(99,102,241,0.4) transparent;
+        }
+        #cashbackSummaryContainer::-webkit-scrollbar { width: 4px; }
+        #cashbackSummaryContainer::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); border-radius: 99px; }
+        #cashbackSummaryContainer::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.4); border-radius: 99px; }
+        #cashbackSummaryContainer::-webkit-scrollbar-thumb:hover { background: rgba(99,102,241,0.7); }
+
+        /* ── Scrollbar (modals) ───────────────────────────────────── */
+        .modal-content {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(99,102,241,0.35) transparent;
+        }
+        .modal-content::-webkit-scrollbar { width: 4px; }
+        .modal-content::-webkit-scrollbar-track { background: transparent; }
+        .modal-content::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.35); border-radius: 99px; }
+        .modal-content::-webkit-scrollbar-thumb:hover { background: rgba(99,102,241,0.6); }
+
+        /* ── Responsive ───────────────────────────────────────────── */
+        @media (max-width: 700px) {
+            .layout { padding: 16px 14px 60px; }
+            .charts-grid { grid-template-columns: 1fr; }
+            .hero { padding: 36px 16px 28px; }
+            .hero-amount { font-size: 2.4rem; }
+            .section, .full-chart-card { padding: 20px 16px; }
+            .controls-bar { padding: 12px 14px; }
+            .nav { padding: 12px 16px; }
+            .accounts-table th:nth-child(5),
+            .accounts-table td:nth-child(5) { display: none; }
+            .action-btns { flex-direction: column; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .aurora-blob, .current-badge::before { animation: none; }
+            .hero-amount, * { transition: none !important; }
+        }
+        /* ── Percentage stepper ───────────────────────────────────── */
+        .pct-input-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: rgba(255,255,255,0.03);
+            overflow: hidden;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .pct-input-wrap:focus-within {
+            border-color: var(--indigo);
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+        }
+        .pct-btn {
+            width: 38px;
+            min-width: 38px;
+            height: 40px;
+            background: rgba(255,255,255,0.04);
+            border: none;
+            color: var(--text-3);
+            font-size: 0.7rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, color 0.15s;
+            flex-shrink: 0;
+        }
+        .pct-btn:hover { background: var(--indigo-soft); color: var(--indigo); }
+        .pct-btn:active { background: rgba(99,102,241,0.28); }
+        .pct-btn-dec { border-right: 1px solid var(--border); }
+        .pct-btn-inc { border-left:  1px solid var(--border); }
+        .pct-input {
+            flex: 1;
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            text-align: center;
+            font-family: var(--font-num);
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: var(--text);
+            padding: 10px 4px !important;
+            min-width: 0;
+        }
+        .pct-input:focus { outline: none; }
+        /* Hide browser number spinners */
+        .pct-input::-webkit-outer-spin-button,
+        .pct-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .pct-input[type=number] { -moz-appearance: textfield; }
+
+    </style>
+</head>
+<body>
+
+<!-- Aurora background -->
+<div class="aurora" aria-hidden="true">
+    <div class="aurora-blob"></div>
+    <div class="aurora-blob"></div>
+    <div class="aurora-blob"></div>
+</div>
+
+<div class="layout">
+
+    <!-- ── Navigation ──────────────────────────────────── -->
+    <nav class="nav glass">
+        <div class="nav-brand">
+            <div class="nav-icon"><i class="fas fa-chart-pie"></i></div>
+            <div>
+                <div class="nav-title">Финансовый менеджер</div>
+                <div class="nav-sub">Карты · Вклады · Инвестиции · Кешбек</div>
+            </div>
+        </div>
+        <div class="nav-actions">
+            <button onclick="window.location.href='/page/runway'" class="btn-ghost">
+                <i class="fas fa-hourglass-half"></i> На сколько хватит
+            </button>
+            <button onclick="window.location.href='/page/apartments'" class="btn-ghost">
+                <i class="fas fa-building"></i> Квартиры
+            </button>
+            <button onclick="window.location.href='/page/invest'" class="btn-ghost">
+                <i class="fas fa-sack-dollar"></i> Инвестиции
+            </button>
+            <button onclick="window.location.href='/home'" class="btn-ghost">
+                <i class="fas fa-home"></i> На главную
+            </button>
+        </div>
+    </nav>
+
+    <!-- ── Hero Balance ─────────────────────────────────── -->
+    <div class="hero glass">
+        <div class="hero-eyebrow"><i class="fas fa-coins"></i> Итого активов</div>
+        <div class="hero-amount" id="totalAmountDisplay">0 ₽</div>
+        <div id="trendBadge" class="hero-trend" style="display:none">
+            <i class="fas fa-chart-line"></i>
+            <span id="trendText"></span>
+        </div>
+    </div>
+
+    <!-- ── History Controls ─────────────────────────────── -->
+    <div class="controls-bar glass">
+        <div class="controls-left">
+            <span class="controls-label"><i class="fas fa-history"></i> История</span>
+            <select id="historyMonthSelect" class="history-select">
+                <option value="">— загрузка... —</option>
+            </select>
+            <button id="loadHistoryBtn" class="btn-outline">
+                <i class="fas fa-calendar-alt"></i> Показать
+            </button>
+            <button id="saveSnapshotBtn" class="btn-outline" title="Создать снапшот за прошлый месяц">
+                <i class="fas fa-floppy-disk"></i> Сохранить данные за прошлый месяц
+            </button>
+        </div>
+        <div class="controls-right">
+            <div id="historyInfoBadge" style="display:none" class="history-badge">
+                <i class="fas fa-clock"></i> <span id="historyDateText"></span>
+            </div>
+            <button id="showCurrentBtn" class="btn-primary" style="display:none">
+                <i class="fas fa-chart-line"></i> Текущие данные
+            </button>
+        </div>
+    </div>
+
+    <!-- ── Charts ───────────────────────────────────────── -->
+    <div class="charts-grid">
+        <div class="chart-card glass">
+            <div class="chart-header">
+                <div class="chart-title">
+                    <span class="ct-icon"><i class="fas fa-university"></i></span>
+                    По банкам
+                </div>
+                <div class="chart-sub">Доля средств в разных банках</div>
+            </div>
+            <div class="donut-wrap"><canvas id="bankPieChart"></canvas></div>
+        </div>
+        <div class="chart-card glass">
+            <div class="chart-header">
+                <div class="chart-title">
+                    <span class="ct-icon"><i class="fas fa-layer-group"></i></span>
+                    По типам счетов
+                </div>
+                <div class="chart-sub">Карты · Вклады · Инвестиции</div>
+            </div>
+            <div class="donut-wrap"><canvas id="typePieChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- ── Stacked Bar Chart ─────────────────────────────── -->
+    <div class="full-chart-card glass">
+        <div class="chart-header">
+            <div class="chart-title">
+                <span class="ct-icon"><i class="fas fa-chart-bar"></i></span>
+                Динамика активов по месяцам
+                <span class="current-badge">текущий месяц</span>
+            </div>
+            <div class="chart-sub">Каждый месяц — один столбец с разбивкой по типам счетов</div>
+        </div>
+        <div style="position:relative; width:100%">
+            <canvas id="trendStackedBarChart" style="width:100%;max-height:420px;"></canvas>
+        </div>
+    </div>
+
+    <!-- ── Cashback Summary ──────────────────────────────── -->
+    <div class="section glass" id="cashbackSummarySection" style="display:none">
+        <div class="section-header">
+            <div class="section-title">
+                <span class="st-icon"><i class="fas fa-percent"></i></span>
+                Кешбек по банкам
+            </div>
+            <button id="viewAllCashbacksBtn" class="btn-muted">
+                <i class="fas fa-list"></i> Все кешбеки
+            </button>
+        </div>
+        <div id="cashbackSummaryContainer">
+            <div class="loader-state"><i class="fas fa-spinner fa-pulse"></i> Загрузка...</div>
+        </div>
+    </div>
+
+    <!-- ── Accounts ──────────────────────────────────────── -->
+    <div class="section glass">
+        <div class="section-header">
+            <div class="section-title">
+                <span class="st-icon"><i class="fas fa-list-ul"></i></span>
+                Мои счета
+            </div>
+            <button id="createAccountBtn" class="btn-primary">
+                <i class="fas fa-plus"></i> Создать счёт
+            </button>
+        </div>
+        <div id="accountsTableContainer">
+            <div class="loader-state"><i class="fas fa-spinner fa-pulse"></i> Загрузка счетов...</div>
+        </div>
+    </div>
+
+</div><!-- /layout -->
+
+<!-- ── Modal: Account ──────────────────────────────── -->
+<div id="accountModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="modalTitle">Создание счёта</h3>
+            <button class="close-modal" onclick="closeAccountModal()">×</button>
+        </div>
+        <form id="accountForm">
+            <input type="hidden" id="accountId">
+            <div class="form-group">
+                <label>Название банка *</label>
+                <input type="text" id="bankName" required placeholder="Тинькофф, Сбер, Альфа...">
+            </div>
+            <div class="form-group" id="amountGroup">
+                <label id="amountLabel">Сумма *</label>
+                <div class="pct-input-wrap">
+                    <button type="button" class="pct-btn pct-btn-dec" onclick="stepAmount(-1000)"><i class="fas fa-minus"></i></button>
+                    <input type="number" id="amount" step="0.01" min="0" required placeholder="0.00" class="pct-input" style="font-size:0.9rem;">
+                    <button type="button" class="pct-btn pct-btn-inc" onclick="stepAmount(1000)"><i class="fas fa-plus"></i></button>
+                </div>
+                <div id="amountAutoNote" style="display:none;font-size:0.74rem;color:var(--text-3);margin-top:6px;">
+                    <i class="fas fa-circle-info"></i> Считается автоматически из бумаг счёта
+                </div>
+            </div>
+            <div class="form-group">
+                <label>
+                    Тип счёта *
+                    <span id="typeLockBadge" class="type-locked-badge" style="display:none">
+                        <i class="fas fa-lock"></i> нельзя изменить
+                    </span>
+                </label>
+                <select id="type" required>
+                    <option value="CARD">💳 Карта / счёт</option>
+                    <option value="DEPOSIT">🏦 Вклад</option>
+                    <option value="SAVINGS">🐷 Накопительный счёт</option>
+                    <option value="INVESTMENT">📈 Инвестиции</option>
+                </select>
+            </div>
+            <div id="depositFields" class="deposit-fields" style="display:none">
+                <div class="deposit-fields-title"><i class="fas fa-university"></i> <span id="depositFieldsTitle">Параметры вклада</span></div>
+                <div class="form-group" id="depositEndDateGroup">
+                    <label>Дата окончания вклада *</label>
+                    <input type="date" id="depositEndDate">
+                </div>
+                <div class="form-group">
+                    <label>Дата выплаты процентов</label>
+                    <input type="date" id="depositInterestPaymentDate">
+                </div>
+                <div class="form-group" style="margin-bottom:0">
+                    <label>Процентная ставка (%) *</label>
+                    <div class="pct-input-wrap">
+                        <button type="button" class="pct-btn pct-btn-dec" onclick="stepPct('depositInterestRate',-0.5)"><i class="fas fa-minus"></i></button>
+                        <input type="number" id="depositInterestRate" step="0.01" min="0.01" placeholder="18.5" class="pct-input">
+                        <button type="button" class="pct-btn pct-btn-inc" onclick="stepPct('depositInterestRate',0.5)"><i class="fas fa-plus"></i></button>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Комментарий</label>
+                <textarea id="comment" rows="2" placeholder="Опционально..."></textarea>
+            </div>
+            <div class="modal-buttons">
+                <button type="button" class="btn-ghost" onclick="closeAccountModal()">Отмена</button>
+                <button type="submit" class="btn-primary">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ── Modal: Cashback ──────────────────────────────── -->
+<div id="cashbackModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="cashbackModalTitle">Добавить кешбек</h3>
+            <button class="close-modal" onclick="closeCashbackModal()">×</button>
+        </div>
+        <form id="cashbackForm">
+            <input type="hidden" id="cashbackId">
+            <input type="hidden" id="cashbackAccountId">
+            <div class="form-group">
+                <label>Банк</label>
+                <input type="text" id="cashbackBankName" readonly style="opacity:0.6;">
+            </div>
+            <div class="form-group">
+                <label>Категория *</label>
+                <input type="text" id="cashbackCategory" required placeholder="Супермаркеты, Такси, Рестораны...">
+            </div>
+            <div class="form-group">
+                <label>Процент *</label>
+                <div class="pct-input-wrap">
+                    <button type="button" class="pct-btn pct-btn-dec" onclick="stepPct('cashbackPercentage',-1)"><i class="fas fa-minus"></i></button>
+                    <input type="number" id="cashbackPercentage" step="1" min="1" max="100" required placeholder="5" class="pct-input">
+                    <button type="button" class="pct-btn pct-btn-inc" onclick="stepPct('cashbackPercentage',1)"><i class="fas fa-plus"></i></button>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button type="button" class="btn-ghost" onclick="closeCashbackModal()">Отмена</button>
+                <button type="submit" class="btn-primary">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ── Modal: All Cashbacks ─────────────────────────── -->
+<div id="allCashbacksModal" class="modal">
+    <div class="modal-content wide">
+        <div class="modal-header">
+            <h3>Все кешбеки</h3>
+            <button class="close-modal" onclick="closeAllCashbacksModal()">×</button>
+        </div>
+        <div id="allCashbacksContainer">
+            <div class="loader-state">Загрузка...</div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Modal: Security ──────────────────────────────── -->
+<div id="securityModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="securityModalTitle">Добавить бумагу</h3>
+            <button class="close-modal" onclick="closeSecurityModal()">×</button>
+        </div>
+        <form id="securityForm">
+            <input type="hidden" id="securityId">
+            <input type="hidden" id="securityAccountId">
+            <div class="form-group">
+                <label>Счёт</label>
+                <input type="text" id="securityBankName" readonly style="opacity:0.6;">
+            </div>
+            <div class="form-group">
+                <label>Тип бумаги *</label>
+                <select id="securityType" required>
+                    <option value="STOCK">📊 Акция</option>
+                    <option value="BOND">📜 Облигация</option>
+                    <option value="ETF">🧺 ETF / Фонд</option>
+                    <option value="CURRENCY_METAL">🪙 Валюта/Металл</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Тикер / Название *</label>
+                <input type="text" id="securityTicker" required placeholder="SBER, FXUS, Золото...">
+            </div>
+            <div class="form-group">
+                <label>Количество *</label>
+                <input type="number" id="securityQuantity" step="0.000001" min="0.000001" required placeholder="10">
+            </div>
+            <div class="form-group">
+                <label>Текущая цена за единицу *</label>
+                <input type="number" id="securityCurrentPrice" step="0.01" min="0.01" required placeholder="250.50">
+            </div>
+            <div id="bondFields" class="deposit-fields" style="display:none">
+                <div class="deposit-fields-title"><i class="fas fa-file-contract"></i> Параметры облигации</div>
+                <div class="form-group">
+                    <label>Номинал</label>
+                    <input type="number" id="securityFaceValue" step="0.01" min="0" placeholder="1000">
+                </div>
+                <div class="form-group">
+                    <label>Дата погашения</label>
+                    <input type="date" id="securityMaturityDate">
+                </div>
+                <div class="form-group" style="margin-bottom:0">
+                    <label>Купонная ставка (%)</label>
+                    <div class="pct-input-wrap">
+                        <button type="button" class="pct-btn pct-btn-dec" onclick="stepPct('securityCouponRate',-0.5)"><i class="fas fa-minus"></i></button>
+                        <input type="number" id="securityCouponRate" step="0.01" min="0" placeholder="8.5" class="pct-input">
+                        <button type="button" class="pct-btn pct-btn-inc" onclick="stepPct('securityCouponRate',0.5)"><i class="fas fa-plus"></i></button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button type="button" class="btn-ghost" onclick="closeSecurityModal()">Отмена</button>
+                <button type="submit" class="btn-primary">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="toastNotification" class="toast"></div>
+<div id="globalLoader" class="global-loader">
+    <i class="fas fa-spinner fa-pulse"></i> Загрузка...
+</div>
+
+<script>
+    /* ── Percentage stepper helper ─────────────────────────────────── */
+    function stepPct(fieldId, delta) {
+        const el = document.getElementById(fieldId);
+        if (!el) return;
+        let val = parseFloat(el.value) || 0;
+        let min = parseFloat(el.min) || 0;
+        let max = parseFloat(el.max) || Infinity;
+        val = Math.min(max, Math.max(min, val + delta));
+        el.value = delta % 1 !== 0 ? val.toFixed(2) : val;
+        el.dispatchEvent(new Event('input'));
+    }
+
+    function stepAmount(delta) {
+        const el = document.getElementById('amount');
+        if (!el || el.disabled) return;
+        let val = parseFloat(el.value) || 0;
+        let step = Math.abs(delta);
+        if (step === 1000 && val >= 1000000) step = 100000;
+        else if (step === 1000 && val >= 100000) step = 10000;
+        val = Math.max(0, val + (delta > 0 ? step : -step));
+        el.value = val % 1 !== 0 ? val.toFixed(2) : val;
+        el.dispatchEvent(new Event('input'));
+    }
+
+    /* ── State ─────────────────────────────────────────────────────── */
+    let bankChart = null, typeChart = null, stackedBarChart = null;
+    let isHistoryMode = false;
+    let availableSnapshots = [];
+    let dynamicsData = null;
+
+    const API_BASE    = '/api/finance';
+    const API_HISTORY = '/api/finance/history';
+
+    /* ── Formatters ────────────────────────────────────────────────── */
+    function formatCurrency(amount) {
+        let num = parseFloat(amount) || 0;
+        return new Intl.NumberFormat('ru-RU', { style:'currency', currency:'RUB', minimumFractionDigits:2 }).format(num);
+    }
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str).replace(/[&<>]/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;' }[m]));
+    }
+    function formatDateToRussian(dateString) {
+        let d = new Date(dateString);
+        let months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+        return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    /* ── UI helpers ────────────────────────────────────────────────── */
+    function showToast(msg, type = 'info') {
+        let t = document.getElementById('toastNotification');
+        let icons = { success:'fa-check-circle', error:'fa-exclamation-circle', warning:'fa-exclamation-triangle', info:'fa-info-circle' };
+        t.className = `toast ${type}`;
+        t.innerHTML = `<i class="fas ${icons[type]||icons.info}"></i> ${msg}`;
+        t.style.display = 'flex';
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.style.display = 'none', 3200);
+    }
+    function showLoading(show) {
+        document.getElementById('globalLoader').style.display = show ? 'flex' : 'none';
+    }
+
+    /* ── Bank colors ────────────────────────────────────────────────── */
+    const BANK_COLORS = {
+        'тинькофф':'#FFDD00','т-банк':'#FFDD00','сбер':'#21A038','сбербанк':'#21A038',
+        'альфа':'#EF3124','альфа-банк':'#EF3124','альфабанк':'#EF3124','втб':'#009FDF',
+        'газпромбанк':'#0033A0','газпром':'#0033A0','открытие':'#0066CC','банк открытие':'#0066CC',
+        'райффайзен':'#FFED00','совкомбанк':'#FF6B00','росбанк':'#E30613','почта банк':'#8B1A8C',
+        'почтабанк':'#8B1A8C','мтс':'#E30611','мтс банк':'#E30611','озон':'#005BFF',
+        'ozon':'#005BFF','яндекс':'#FC3F1D','яндекс банк':'#FC3F1D','хоум банк':'#FF7A00',
+        'home credit':'#FF7A00','уралсиб':'#005A96','авангард':'#004A97','ренессанс':'#FF4F00',
+    };
+    const FALLBACK_COLORS = ['#6366f1','#06b6d4','#8b5cf6','#ec4899','#14b8a6','#f43f5e','#84cc16','#f97316'];
+    const _bankColorCache = {};
+    let _fallbackIdx = 0;
+    function getBankColor(bankName) {
+        let key = (bankName || '').toLowerCase().trim();
+        if (_bankColorCache[key]) return _bankColorCache[key];
+        for (let [p, c] of Object.entries(BANK_COLORS)) {
+            if (key.includes(p) || p.includes(key)) { _bankColorCache[key] = c; return c; }
+        }
+        let color = FALLBACK_COLORS[_fallbackIdx++ % FALLBACK_COLORS.length];
+        _bankColorCache[key] = color;
+        return color;
+    }
+
+    /* ── Charts ─────────────────────────────────────────────────────── */
+    const _chartInstances = {};
+    function drawDonutChart(canvasId, labels, data, colors) {
+        if (_chartInstances[canvasId]) { _chartInstances[canvasId].destroy(); delete _chartInstances[canvasId]; }
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const total = data.reduce((s, v) => s + v, 0);
+        _chartInstances[canvasId] = new Chart(canvas.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels,
+                datasets: [{
+                    data, backgroundColor: colors,
+                    borderColor: '#060C1A', borderWidth: 3,
+                    hoverBorderWidth: 3, hoverOffset: 10,
+                    spacing: 2, borderRadius: 5,
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: true, cutout: '62%',
+                layout: { padding: 16 },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            font: { size: 11, family: 'Inter, sans-serif', weight: '500' },
+                            padding: 16, usePointStyle: true, pointStyleWidth: 9, boxHeight: 7,
+                            color: '#CBD5E1',
+                            generateLabels(chart) {
+                                const ds = chart.data.datasets[0];
+                                return chart.data.labels.map((label, i) => {
+                                    const val = ds.data[i];
+                                    const pct = total > 0 ? (val / total * 100).toFixed(2) : 0;
+                                    return { text: `${label}  ${pct}%`, fillStyle: ds.backgroundColor[i], strokeStyle: ds.backgroundColor[i], fontColor: '#CBD5E1', pointStyle: 'circle', index: i, hidden: false };
+                                });
+                            }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(6,12,26,0.95)', titleFont: { size: 12, weight: 'bold' },
+                        bodyFont: { size: 12 }, padding: 12, cornerRadius: 10,
+                        borderColor: 'rgba(255,255,255,0.08)', borderWidth: 1,
+                        callbacks: { label(ctx) { const pct = total > 0 ? (ctx.raw / total * 100).toFixed(1) : 0; return `  ${formatCurrency(ctx.raw)}  ·  ${pct}%`; } }
+                    },
+                    centerText: { total, color: '#F0F4FF' }
+                },
+                animation: { animateRotate: true, duration: 700, easing: 'easeOutQuart' }
+            },
+            plugins: [{
+                id: 'centerText',
+                afterDraw(chart) {
+                    const { ctx, chartArea: { left, top, right, bottom } } = chart;
+                    const cx = (left + right) / 2, cy = (top + bottom) / 2;
+                    const t = chart.options.plugins.centerText.total;
+                    ctx.save();
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#64748B'; ctx.font = '500 10px Inter, sans-serif';
+                    ctx.fillText('ИТОГО', cx, cy - 11);
+                    ctx.fillStyle = '#F0F4FF'; ctx.font = 'bold 13px JetBrains Mono, monospace';
+                    ctx.fillText(formatCurrency(t), cx, cy + 8);
+                    ctx.restore();
+                }
+            }]
+        });
+    }
+
+    const DEPOSIT_LIKE_TYPES = ['DEPOSIT', 'SAVINGS']; // счета с депозитной информацией (срок/ставка/выплата %)
+    const TYPE_CHART_LABELS = { CARD: '💳 Карта/счёт', DEPOSIT: '🏦 Вклад', SAVINGS: '🐷 Накоп. счёт', INVESTMENT: '📈 Инвестиции' };
+    const TYPE_CHART_COLORS = { CARD: '#38BDF8', DEPOSIT: '#10B981', SAVINGS: '#A78BFA', INVESTMENT: '#F59E0B' };
+
+    function updateCharts(summary) {
+        let bankLabels = [], bankValues = [];
+        if (summary.amountByBank) for (let [k, v] of Object.entries(summary.amountByBank)) if (parseFloat(v) > 0) { bankLabels.push(k); bankValues.push(parseFloat(v)); }
+        if (!bankLabels.length) { bankLabels = ['Нет данных']; bankValues = [1]; }
+        let bankColors = bankLabels.map(n => getBankColor(n));
+
+        let typeLabels = [], typeValues = [], typeColors = [];
+        if (summary.amountByType) for (let [k, v] of Object.entries(summary.amountByType)) if (parseFloat(v) > 0) { typeLabels.push(TYPE_CHART_LABELS[k] || k); typeValues.push(parseFloat(v)); typeColors.push(TYPE_CHART_COLORS[k] || '#94A3B8'); }
+        if (!typeLabels.length) { typeLabels = ['Нет счетов']; typeValues = [1]; typeColors = ['#334155']; }
+
+        drawDonutChart('bankPieChart', bankLabels, bankValues, bankColors);
+        drawDonutChart('typePieChart', typeLabels, typeValues, typeColors);
+    }
+
+    /* ── Stacked bar chart ──────────────────────────────────────────── */
+    async function loadStackedBarChartFromBackend() {
+        try {
+            showLoading(true);
+            const res = await fetch(`${API_HISTORY}/dynamics/monthly`);
+            if (!res.ok) throw new Error();
+            dynamicsData = await res.json();
+            if (!dynamicsData || !dynamicsData.length) {
+                if (stackedBarChart) stackedBarChart.destroy();
+                return;
+            }
+            let labels = dynamicsData.map(d => d.monthLabel);
+            let cardAmounts       = dynamicsData.map(d => parseFloat(d.cardAmount) || 0);
+            let depositAmounts    = dynamicsData.map(d => parseFloat(d.depositAmount) || 0);
+            let savingsAmounts    = dynamicsData.map(d => parseFloat(d.savingsAmount) || 0);
+            let investmentAmounts = dynamicsData.map(d => parseFloat(d.investmentAmount) || 0);
+            let ctx = document.getElementById('trendStackedBarChart').getContext('2d');
+            if (stackedBarChart) stackedBarChart.destroy();
+            stackedBarChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: '💳 Карты/счета', data: cardAmounts, backgroundColor: 'rgba(56,189,248,0.75)', borderRadius: 0, barPercentage: 0.68, categoryPercentage: 0.85, stack: 'month' },
+                        { label: '🏦 Вклады', data: depositAmounts, backgroundColor: 'rgba(16,185,129,0.75)', borderRadius: 0, barPercentage: 0.68, categoryPercentage: 0.85, stack: 'month' },
+                        { label: '🐷 Накоп. счета', data: savingsAmounts, backgroundColor: 'rgba(167,139,250,0.75)', borderRadius: 0, barPercentage: 0.68, categoryPercentage: 0.85, stack: 'month' },
+                        { label: '📈 Инвестиции', data: investmentAmounts, backgroundColor: 'rgba(245,158,11,0.75)', borderRadius: 4, barPercentage: 0.68, categoryPercentage: 0.85, stack: 'month' },
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: true,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { font: { size: 11, weight: '600', family: 'Inter, sans-serif' }, usePointStyle: true, boxWidth: 10, color: '#CBD5E1', padding: 18 }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(6,12,26,0.95)', borderColor: 'rgba(255,255,255,0.08)', borderWidth: 1,
+                            titleFont: { size: 12, weight: 'bold' }, bodyFont: { size: 12 }, padding: 12, cornerRadius: 10,
+                            callbacks: {
+                                label: (ctx) => `${ctx.dataset.label}: ${formatCurrency(ctx.raw)}`,
+                                footer: (items) => { let total = items.reduce((s, i) => s + i.raw, 0); return `Итого: ${formatCurrency(total)}`; }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            ticks: { callback: v => formatCurrency(v), font: { size: 10, family: 'JetBrains Mono, monospace' }, color: '#94A3B8' },
+                            grid: { color: 'rgba(255,255,255,0.04)' },
+                            stacked: true, border: { color: 'transparent' }
+                        },
+                        x: {
+                            ticks: { font: { size: 11 }, color: '#94A3B8', maxRotation: 20 },
+                            grid: { display: false },
+                            stacked: true, border: { color: 'rgba(255,255,255,0.08)' }
+                        }
+                    },
+                    animation: { duration: 900, easing: 'easeOutQuart' }
+                }
+            });
+            // Trend badge
+            if (cardAmounts.length >= 2) {
+                let n = cardAmounts.length;
+                let prev = (cardAmounts[n-2]||0) + (depositAmounts[n-2]||0) + (savingsAmounts[n-2]||0) + (investmentAmounts[n-2]||0);
+                let curr = (cardAmounts[n-1]||0) + (depositAmounts[n-1]||0) + (savingsAmounts[n-1]||0) + (investmentAmounts[n-1]||0);
+                let diff = curr - prev;
+                let badge = document.getElementById('trendBadge'), span = document.getElementById('trendText');
+                badge.style.display = 'inline-flex';
+                if (diff > 0) { badge.className = 'hero-trend trend-up'; span.innerHTML = `<i class="fas fa-arrow-up"></i> +${formatCurrency(diff)} за месяц`; }
+                else if (diff < 0) { badge.className = 'hero-trend trend-down'; span.innerHTML = `<i class="fas fa-arrow-down"></i> ${formatCurrency(diff)} за месяц`; }
+                else { badge.className = 'hero-trend trend-eq'; span.innerHTML = `<i class="fas fa-minus"></i> Без изменений`; }
+            } else {
+                document.getElementById('trendBadge').style.display = 'none';
+            }
+        } catch(e) {
+            console.error('Stacked bar chart error:', e);
+        } finally {
+            showLoading(false);
+        }
+    }
+
+    /* ── Accounts table ─────────────────────────────────────────────── */
+    function renderAccountsTable(accounts, isHistorical) {
+        let container = document.getElementById('accountsTableContainer');
+        if (!accounts || !accounts.length) {
+            container.innerHTML = `<div class="empty-state"><i class="fas fa-inbox"></i><p>${isHistorical ? 'Нет счетов за период' : 'Нет счетов. Создайте первый!'}</p></div>`;
+            return;
+        }
+        let html = `<table class="accounts-table"><thead><tr>
+            <th style="width:28px"></th>
+            <th>Банк</th>
+            <th>Тип</th>
+            <th>Сумма</th>
+            <th>Комментарий</th>
+            <th style="text-align:right">Действия</th>
+        </tr></thead><tbody>`;
+
+        const TYPE_DESC  = { CARD: '💳 Карта', DEPOSIT: '🏦 Вклад', SAVINGS: '🐷 Накоп. счёт', INVESTMENT: '📈 Инвестиции' };
+        const TYPE_CLASS = { CARD: 'type-card', DEPOSIT: 'type-deposit', SAVINGS: 'type-savings', INVESTMENT: 'type-investment' };
+
+        for (let acc of accounts) {
+            let typeDesc  = TYPE_DESC[acc.type] || acc.type;
+            let typeClass = TYPE_CLASS[acc.type] || 'type-card';
+            let isExpandable = acc.type === 'CARD' || DEPOSIT_LIKE_TYPES.includes(acc.type) || acc.type === 'INVESTMENT';
+            let dis = isHistorical ? 'disabled style="opacity:0.3;cursor:not-allowed"' : '';
+            let cashBtn;
+            if (acc.type === 'CARD' && !isHistorical) {
+                cashBtn = `<button class="act-btn act-btn-cash" title="Добавить кешбек" onclick="event.stopPropagation();openAddCashbackModal(${acc.id},'${escapeHtml(acc.bankName)}')"><i class="fas fa-percent"></i></button>`;
+            } else if (acc.type === 'INVESTMENT' && !isHistorical) {
+                cashBtn = `<button class="act-btn act-btn-cash" title="Добавить бумагу" onclick="event.stopPropagation();openAddSecurityModal(${acc.id},'${escapeHtml(acc.bankName)}')"><i class="fas fa-plus"></i></button>`;
+            } else {
+                cashBtn = `<button class="act-btn" style="visibility:hidden" disabled><i class="fas fa-percent"></i></button>`;
+            }
+            let expandIcon = isExpandable
+                ? `<i class="fas fa-chevron-right expand-icon" id="expand-icon-${acc.id}"></i>`
+                : `<i class="fas fa-lock" style="color:var(--text-3);font-size:0.68rem;opacity:0.4"></i>`;
+            let rowClick = isExpandable ? `toggleExpandDetails(${acc.id})` : 'return false';
+            html += `
+            <tr class="expandable-row" data-account-id="${acc.id}" onclick="${rowClick}" style="${!isExpandable?'cursor:default':''}">
+                <td>${expandIcon}</td>
+                <td><span class="bank-name">${escapeHtml(acc.bankName)}</span></td>
+                <td><span class="type-badge ${typeClass}">${typeDesc}</span></td>
+                <td class="amount-cell">${formatCurrency(acc.amount)}</td>
+                <td class="comment-cell">${escapeHtml(acc.comment || '—')}</td>
+                <td style="text-align:right" onclick="event.stopPropagation()">
+                    <div class="action-btns" style="justify-content:flex-end">
+                        ${cashBtn}
+                        <button class="act-btn act-btn-edit" title="Редактировать" onclick="editAccount(${acc.id})" ${dis}><i class="fas fa-pen"></i></button>
+                        <button class="act-btn act-btn-del"  title="Удалить"       onclick="deleteAccount(${acc.id})" ${dis}><i class="fas fa-trash"></i></button>
+                    </div>
+                </td>
+            </tr>
+            <tr class="detail-row" id="detail-row-${acc.id}">
+                <td colspan="6" class="detail-cell">
+                    <div class="detail-inner" id="cashbacks-${acc.id}">
+                        ${acc.type === 'CARD' ? renderCashbacksList(acc.cashbacks, acc.id, isHistorical)
+                : acc.type === 'INVESTMENT' ? renderSecuritiesList(acc.securities, acc.id, acc.bankName, isHistorical)
+                    : renderDepositInfo(acc.depositInfo, acc.type)}
+                    </div>
+                </td>
+            </tr>`;
+        }
+        container.innerHTML = html + '</tbody></table>';
+    }
+
+    function renderDepositInfo(depositInfo, accountType) {
+        if (!depositInfo) return `<div style="color:var(--text-3);font-size:0.82rem"><i class="fas fa-info-circle"></i> Нет данных о ${accountType === 'SAVINGS' ? 'накопительном счёте' : 'вкладе'}</div>`;
+        let fmt = d => d ? new Date(d).toLocaleDateString('ru-RU') : '—';
+        let endDateBlock = accountType === 'SAVINGS' ? '' : `<div class="di-item"><div class="di-label">Дата окончания</div><div class="di-value">${fmt(depositInfo.endDate)}</div></div>`;
+        return `<div class="deposit-info-grid">
+            ${endDateBlock}
+            <div class="di-item"><div class="di-label">Выплата %</div><div class="di-value">${fmt(depositInfo.interestPaymentDate)}</div></div>
+            <div class="di-item"><div class="di-label">Ставка</div><div class="di-value em">${depositInfo.interestRate ? depositInfo.interestRate + '%' : '—'}</div></div>
+        </div>`;
+    }
+
+    function renderCashbacksList(cashbacks, accountId, isHistorical) {
+        if (!cashbacks || !cashbacks.length) return `<div class="cashbacks-label"><i class="fas fa-percent"></i> Кешбеки</div><div style="color:var(--text-3);font-size:0.8rem">Нет кешбеков для этой карты</div>`;
+        let dis = isHistorical ? 'disabled style="opacity:0.4"' : '';
+        let chips = cashbacks.map(cb => `
+            <div class="cashback-chip">
+                ${escapeHtml(cb.category)}&nbsp;<span class="pct">${parseInt(cb.percentage)}%</span>
+                <div class="chip-actions">
+                    <button class="chip-btn" title="Изменить" onclick="editCashback(${cb.id},${accountId})" ${dis}><i class="fas fa-pen"></i></button>
+                    <button class="chip-btn" title="Удалить"  onclick="deleteCashback(${cb.id})" ${dis}><i class="fas fa-times"></i></button>
+                </div>
+            </div>`).join('');
+        return `<div class="cashbacks-label"><i class="fas fa-percent"></i> Кешбеки</div><div class="cashback-chips">${chips}</div>`;
+    }
+
+    const SEC_TYPE_DESC  = { STOCK: '📊 Акция', BOND: '📜 Облигация', ETF: '🧺 ETF', CURRENCY_METAL: '🪙 Валюта/Металл' };
+    const SEC_TYPE_CLASS = { STOCK: 'sec-type-stock', BOND: 'sec-type-bond', ETF: 'sec-type-etf', CURRENCY_METAL: 'sec-type-currency_metal' };
+    function renderSecuritiesList(securities, accountId, bankName, isHistorical) {
+        let addBtn = !isHistorical
+            ? `<button class="add-security-btn" onclick="event.stopPropagation();openAddSecurityModal(${accountId},'${escapeHtml(bankName)}')"><i class="fas fa-plus"></i> Добавить бумагу</button>`
+            : '';
+        if (!securities || !securities.length) {
+            return `<div class="securities-label"><span><i class="fas fa-chart-line"></i> Бумаги</span>${addBtn}</div><div style="color:var(--text-3);font-size:0.8rem">Нет бумаг на этом счёте</div>`;
+        }
+        let dis = isHistorical ? 'disabled style="opacity:0.4"' : '';
+        let rows = securities.map(s => {
+            let typeDesc  = SEC_TYPE_DESC[s.securityType] || s.securityType;
+            let typeClass = SEC_TYPE_CLASS[s.securityType] || 'sec-type-stock';
+            let bondDetail = s.securityType === 'BOND'
+                ? `<div class="sec-bond-detail">${s.maturityDate ? 'погашение ' + new Date(s.maturityDate).toLocaleDateString('ru-RU') : ''}${s.couponRate ? ' · купон ' + s.couponRate + '%' : ''}${s.faceValue ? ' · номинал ' + formatCurrency(s.faceValue) : ''}</div>`
+                : '';
+            return `<tr>
+                <td><span class="sec-type-badge ${typeClass}">${typeDesc}</span></td>
+                <td><span class="sec-ticker">${escapeHtml(s.ticker)}</span>${bondDetail}</td>
+                <td>${s.quantity}</td>
+                <td>${formatCurrency(s.currentPrice)}</td>
+                <td class="sec-value">${formatCurrency(s.totalValue)}</td>
+                <td style="text-align:right">
+                    <div class="action-btns" style="justify-content:flex-end">
+                        <button class="act-btn act-btn-edit" title="Изменить" onclick="editSecurity(${s.id},${accountId})" ${dis}><i class="fas fa-pen"></i></button>
+                        <button class="act-btn act-btn-del"  title="Удалить"  onclick="deleteSecurity(${s.id})" ${dis}><i class="fas fa-trash"></i></button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
+        return `<div class="securities-label"><span><i class="fas fa-chart-line"></i> Бумаги</span>${addBtn}</div>
+            <table class="securities-table"><thead><tr>
+                <th>Тип</th><th>Тикер</th><th>Кол-во</th><th>Цена</th><th>Стоимость</th><th></th>
+            </tr></thead><tbody>${rows}</tbody></table>`;
+    }
+
+    function renderCashbackSummary(summary) {
+        let container = document.getElementById('cashbackSummaryContainer');
+        if (!summary || !summary.length) { container.innerHTML = '<div class="empty-state">Нет данных о кешбеке</div>'; return; }
+        let html = `<table class="cashback-table"><thead><tr><th>Банк</th><th>Категорий</th><th>Лучший</th><th>Категории</th></tr></thead><tbody>`;
+        for (let b of summary) {
+            let cats = '';
+            if (b.cashbackByCategory) for (let [cat, perc] of Object.entries(b.cashbackByCategory)) cats += `<span class="cashback-badge-chip">${escapeHtml(cat)}: ${parseInt(perc)}%</span>`;
+            html += `<tr>
+                <td><span class="bank-name">${escapeHtml(b.bankName)}</span></td>
+                <td><span style="color:var(--text-2)">${b.totalCashbackCategories || 0}</span></td>
+                <td><span class="best-pct">${parseInt(b.bestCashbackPercentage || 0)}%</span><br><small style="color:var(--text-3);font-size:0.72rem">${escapeHtml(b.bestCashbackCategory || '—')}</small></td>
+                <td>${cats || '—'}</td>
+            </tr>`;
+        }
+        container.innerHTML = html + '</tbody></table>';
+    }
+
+    /* ── Expand rows ──────────────────────────────────────────────────── */
+    window.toggleExpandDetails = function(id) {
+        let row  = document.getElementById(`detail-row-${id}`);
+        let icon = document.getElementById(`expand-icon-${id}`);
+        if (row && icon) { row.classList.toggle('show'); icon.classList.toggle('rotated'); }
+    };
+
+    /* ── Data loading ─────────────────────────────────────────────────── */
+    async function loadAvailableSnapshots() {
+        try {
+            let res = await fetch(`${API_HISTORY}/snapshots`);
+            let data = await res.json();
+            availableSnapshots = data;
+            let sel = document.getElementById('historyMonthSelect');
+            if (!data || !data.length) { sel.innerHTML = '<option value="">Нет истории</option>'; sel.disabled = true; return; }
+            sel.disabled = false;
+            sel.innerHTML = '<option value="">— выберите месяц —</option>';
+            for (let s of data) sel.innerHTML += `<option value="${s.year}|${s.month}">${s.formattedDate} (${s.accountsCount} счетов)</option>`;
+        } catch(e) { console.error(e); }
+    }
+
+    async function loadHistoricalData() {
+        let sel = document.getElementById('historyMonthSelect');
+        if (!sel.value) { showToast('Выберите месяц', 'warning'); return; }
+        let [year, month] = sel.value.split('|').map(Number);
+        try {
+            showLoading(true);
+            let res = await fetch(`${API_HISTORY}/data?year=${year}&month=${month}`);
+            if (!res.ok) throw new Error();
+            let hist = await res.json();
+            isHistoryMode = true;
+            document.getElementById('totalAmountDisplay').innerHTML = formatCurrency(hist.summary?.totalAmount || 0);
+            updateCharts(hist.summary);
+            renderAccountsTable(hist.accounts, true);
+            if (hist.cashbackSummary?.length) { renderCashbackSummary(hist.cashbackSummary); document.getElementById('cashbackSummarySection').style.display = 'block'; }
+            else document.getElementById('cashbackSummarySection').style.display = 'none';
+            document.getElementById('historyInfoBadge').style.display = 'inline-flex';
+            document.getElementById('historyDateText').innerHTML = formatDateToRussian(hist.snapshotDate);
+            document.getElementById('showCurrentBtn').style.display = 'inline-flex';
+            document.getElementById('createAccountBtn').disabled = true;
+            document.getElementById('viewAllCashbacksBtn').disabled = true;
+            showToast(`Загружены данные за ${formatDateToRussian(hist.snapshotDate)}`, 'success');
+        } catch(e) { showToast('Ошибка загрузки истории', 'error'); }
+        finally { showLoading(false); }
+    }
+
+    function loadCurrentData() {
+        isHistoryMode = false;
+        document.getElementById('showCurrentBtn').style.display = 'none';
+        document.getElementById('historyInfoBadge').style.display = 'none';
+        document.getElementById('createAccountBtn').disabled = false;
+        document.getElementById('viewAllCashbacksBtn').disabled = false;
+        fetchSummaryAndAccounts();
+        showToast('Актуальные данные', 'info');
+    }
+
+    async function fetchSummaryAndAccounts() {
+        try {
+            showLoading(true);
+            let [sumRes, accRes, csRes] = await Promise.all([
+                fetch(`${API_BASE}/summary`),
+                fetch(`${API_BASE}/accounts`),
+                fetch(`${API_BASE}/cashbacks/summary`)
+            ]);
+            if (!sumRes.ok) throw new Error();
+            let summary = await sumRes.json(), accounts = await accRes.json();
+            document.getElementById('totalAmountDisplay').innerHTML = formatCurrency(summary.totalAmount || 0);
+            updateCharts(summary);
+            renderAccountsTable(accounts, false);
+            if (csRes.ok) { let cs = await csRes.json(); renderCashbackSummary(cs); document.getElementById('cashbackSummarySection').style.display = 'block'; }
+            else document.getElementById('cashbackSummarySection').style.display = 'none';
+        } catch(e) { showToast('Ошибка загрузки: ' + e.message, 'error'); }
+        finally { showLoading(false); }
+    }
+
+    async function createAccount(data) { let r = await fetch(`${API_BASE}/accounts`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
+    async function updateAccount(id, data) { let r = await fetch(`${API_BASE}/accounts/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
+    async function deleteAccount(id) { if (!confirm('Удалить счёт?')) return; let r = await fetch(`${API_BASE}/accounts/${id}`, { method:'DELETE' }); if (r.ok) { await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Удалено', 'success'); } else showToast('Ошибка', 'error'); }
+    async function createCashback(data) { let r = await fetch(`${API_BASE}/cashbacks`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
+    async function updateCashback(id, data) { let r = await fetch(`${API_BASE}/cashbacks/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
+    async function deleteCashback(id) { if (!confirm('Удалить кешбек?')) return; let r = await fetch(`${API_BASE}/cashbacks/${id}`, { method:'DELETE' }); if (r.ok) { await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Кешбек удалён', 'success'); } else showToast('Ошибка', 'error'); }
+    async function createSecurity(data) { let r = await fetch(`${API_BASE}/securities`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
+    async function updateSecurity(id, data) { let r = await fetch(`${API_BASE}/securities/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
+    async function deleteSecurity(id) { if (!confirm('Удалить бумагу?')) return; let r = await fetch(`${API_BASE}/securities/${id}`, { method:'DELETE' }); if (r.ok) { await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Бумага удалена', 'success'); } else showToast('Ошибка', 'error'); }
+
+    /* ── Modals ──────────────────────────────────────────────────────── */
+    function openAccountModal(title, data = null) {
+        document.getElementById('modalTitle').innerText = title;
+        let typeSelect = document.getElementById('type');
+        let typeLock = document.getElementById('typeLockBadge');
+        if (data) {
+            document.getElementById('accountId').value  = data.id;
+            document.getElementById('bankName').value   = data.bankName;
+            document.getElementById('amount').value     = data.amount;
+            typeSelect.value                            = data.type;
+            typeSelect.disabled                         = true;
+            typeLock.style.display                      = 'inline-flex';
+            document.getElementById('comment').value    = data.comment || '';
+            if (DEPOSIT_LIKE_TYPES.includes(data.type)) {
+                showDepositFields(data.type);
+                if (data.depositInfo) {
+                    document.getElementById('depositEndDate').value             = data.depositInfo.endDate || '';
+                    document.getElementById('depositInterestPaymentDate').value = data.depositInfo.interestPaymentDate || '';
+                    document.getElementById('depositInterestRate').value        = data.depositInfo.interestRate || '';
+                }
+            } else showDepositFields(null);
+            updateAmountFieldForType(data.type);
+        } else {
+            document.getElementById('accountId').value = '';
+            document.getElementById('bankName').value  = '';
+            document.getElementById('amount').value    = '';
+            typeSelect.value                           = 'CARD';
+            typeSelect.disabled                        = false;
+            typeLock.style.display                     = 'none';
+            document.getElementById('comment').value   = '';
+            showDepositFields(null);
+            updateAmountFieldForType('CARD');
+        }
+        document.getElementById('accountModal').classList.add('active');
+    }
+    function closeAccountModal() { document.getElementById('accountModal').classList.remove('active'); document.getElementById('type').disabled = false; document.getElementById('typeLockBadge').style.display = 'none'; showDepositFields(null); }
+    function updateAmountFieldForType(type) {
+        // Для INVESTMENT сумма считается автоматически из бумаг — поле блокируем
+        let isInvestment = type === 'INVESTMENT';
+        let amountInput = document.getElementById('amount');
+        amountInput.readOnly  = isInvestment;
+        amountInput.required  = !isInvestment;
+        amountInput.style.opacity = isInvestment ? '0.6' : '1';
+        document.getElementById('amountLabel').innerText = isInvestment ? 'Сумма (авто)' : 'Сумма *';
+        document.getElementById('amountAutoNote').style.display = isInvestment ? 'block' : 'none';
+        if (isInvestment && !amountInput.value) amountInput.value = '0';
+    }
+    function showDepositFields(type) {
+        // type: 'DEPOSIT' | 'SAVINGS' | null (скрыто)
+        let show = DEPOSIT_LIKE_TYPES.includes(type);
+        document.getElementById('depositFields').style.display = show ? 'block' : 'none';
+
+        let isSavings = type === 'SAVINGS';
+        document.getElementById('depositFieldsTitle').innerText = isSavings ? 'Параметры накопительного счёта' : 'Параметры вклада';
+
+        let endDateGroup = document.getElementById('depositEndDateGroup');
+        let endDateInput = document.getElementById('depositEndDate');
+        let showEndDate = show && !isSavings;
+        endDateGroup.style.display = showEndDate ? 'block' : 'none';
+        endDateInput.required      = showEndDate;
+        if (!showEndDate) endDateInput.value = '';
+
+        document.getElementById('depositInterestRate').required = show;
+    }
+    function openAddCashbackModal(accountId, bankName) {
+        document.getElementById('cashbackModalTitle').innerText = 'Добавить кешбек';
+        document.getElementById('cashbackId').value         = '';
+        document.getElementById('cashbackAccountId').value  = accountId;
+        document.getElementById('cashbackBankName').value   = bankName;
+        document.getElementById('cashbackCategory').value   = '';
+        document.getElementById('cashbackPercentage').value = '';
+        document.getElementById('cashbackModal').classList.add('active');
+    }
+    async function editCashback(id, accountId) {
+        let res = await fetch(`${API_BASE}/cashbacks`);
+        let list = await res.json();
+        let cb = list.find(x => x.id === id);
+        if (cb) {
+            document.getElementById('cashbackModalTitle').innerText  = 'Редактировать кешбек';
+            document.getElementById('cashbackId').value              = cb.id;
+            document.getElementById('cashbackAccountId').value       = accountId;
+            document.getElementById('cashbackBankName').value        = cb.bankName;
+            document.getElementById('cashbackCategory').value        = cb.category;
+            document.getElementById('cashbackPercentage').value      = cb.percentage;
+            document.getElementById('cashbackModal').classList.add('active');
+        }
+    }
+    function closeCashbackModal() { document.getElementById('cashbackModal').classList.remove('active'); }
+
+    function showBondFields(show) {
+        document.getElementById('bondFields').style.display = show ? 'block' : 'none';
+        if (!show) {
+            document.getElementById('securityFaceValue').value    = '';
+            document.getElementById('securityMaturityDate').value = '';
+            document.getElementById('securityCouponRate').value   = '';
+        }
+    }
+    function openAddSecurityModal(accountId, bankName) {
+        document.getElementById('securityModalTitle').innerText  = 'Добавить бумагу';
+        document.getElementById('securityId').value              = '';
+        document.getElementById('securityAccountId').value       = accountId;
+        document.getElementById('securityBankName').value        = bankName;
+        document.getElementById('securityType').value            = 'STOCK';
+        document.getElementById('securityTicker').value          = '';
+        document.getElementById('securityQuantity').value        = '';
+        document.getElementById('securityCurrentPrice').value    = '';
+        showBondFields(false);
+        document.getElementById('securityModal').classList.add('active');
+    }
+    async function editSecurity(id, accountId) {
+        let res = await fetch(`${API_BASE}/securities/account/${accountId}`);
+        let list = await res.json();
+        let sec = list.find(x => x.id === id);
+        if (sec) {
+            document.getElementById('securityModalTitle').innerText  = 'Редактировать бумагу';
+            document.getElementById('securityId').value              = sec.id;
+            document.getElementById('securityAccountId').value       = accountId;
+            document.getElementById('securityBankName').value        = sec.bankName;
+            document.getElementById('securityType').value            = sec.securityType;
+            document.getElementById('securityTicker').value          = sec.ticker;
+            document.getElementById('securityQuantity').value        = sec.quantity;
+            document.getElementById('securityCurrentPrice').value    = sec.currentPrice;
+            let isBond = sec.securityType === 'BOND';
+            showBondFields(isBond);
+            if (isBond) {
+                document.getElementById('securityFaceValue').value    = sec.faceValue || '';
+                document.getElementById('securityMaturityDate').value = sec.maturityDate || '';
+                document.getElementById('securityCouponRate').value   = sec.couponRate || '';
+            }
+            document.getElementById('securityModal').classList.add('active');
+        }
+    }
+    function closeSecurityModal() { document.getElementById('securityModal').classList.remove('active'); }
+    document.getElementById('securityType').addEventListener('change', function() { showBondFields(this.value === 'BOND'); });
+    document.getElementById('securityForm').addEventListener('submit', async(e) => {
+        e.preventDefault();
+        let id = document.getElementById('securityId').value;
+        let type = document.getElementById('securityType').value;
+        let payload = {
+            accountId: parseInt(document.getElementById('securityAccountId').value),
+            securityType: type,
+            ticker: document.getElementById('securityTicker').value.trim(),
+            quantity: parseFloat(document.getElementById('securityQuantity').value),
+            currentPrice: parseFloat(document.getElementById('securityCurrentPrice').value),
+        };
+        if (type === 'BOND') {
+            let fv = document.getElementById('securityFaceValue').value, md = document.getElementById('securityMaturityDate').value, cr = document.getElementById('securityCouponRate').value;
+            payload.faceValue    = fv ? parseFloat(fv) : null;
+            payload.maturityDate = md || null;
+            payload.couponRate   = cr ? parseFloat(cr) : null;
+        }
+        try { showLoading(true); if (id) await updateSecurity(parseInt(id), payload); else await createSecurity(payload); closeSecurityModal(); await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Бумага сохранена', 'success'); }
+        catch(e) { showToast('Ошибка: ' + e.message, 'error'); }
+        finally { showLoading(false); }
+    });
+    async function openAllCashbacksModal() {
+        if (isHistoryMode) { showToast('Недоступно в историческом режиме', 'warning'); return; }
+        document.getElementById('allCashbacksModal').classList.add('active');
+        let res = await fetch(`${API_BASE}/cashbacks`);
+        let list = await res.json();
+        let cont = document.getElementById('allCashbacksContainer');
+        if (!list.length) { cont.innerHTML = '<div class="empty-state">Нет кешбеков</div>'; return; }
+        let html = `<table class="cashback-table"><thead><tr><th>Банк</th><th>Категория</th><th>%</th><th>Действия</th></tr></thead><tbody>`;
+        for (let cb of list) html += `<tr>
+            <td><span class="bank-name">${escapeHtml(cb.bankName)}</span></td>
+            <td style="color:var(--text-2)">${escapeHtml(cb.category)}</td>
+            <td><span class="best-pct">${parseInt(cb.percentage)}%</span></td>
+            <td><div class="action-btns">
+                <button class="act-btn act-btn-edit" onclick="editCashback(${cb.id},${cb.accountId});closeAllCashbacksModal()"><i class="fas fa-pen"></i></button>
+                <button class="act-btn act-btn-del"  onclick="deleteCashback(${cb.id});closeAllCashbacksModal()"><i class="fas fa-trash"></i></button>
+            </div></td>
+        </tr>`;
+        cont.innerHTML = html + '</tbody></table>';
+    }
+    function closeAllCashbacksModal() { document.getElementById('allCashbacksModal').classList.remove('active'); }
+
+    window.editAccount = async (id) => {
+        let r = await fetch(`${API_BASE}/accounts/${id}`);
+        let acc = await r.json();
+        openAccountModal('Редактирование счёта', acc);
+    };
+
+    /* ── Event wiring ──────────────────────────────────────────────────── */
+    document.getElementById('type').addEventListener('change', function() {
+        showDepositFields(DEPOSIT_LIKE_TYPES.includes(this.value) ? this.value : null);
+        if (!DEPOSIT_LIKE_TYPES.includes(this.value)) {
+            document.getElementById('depositEndDate').value             = '';
+            document.getElementById('depositInterestPaymentDate').value = '';
+            document.getElementById('depositInterestRate').value        = '';
+        }
+        updateAmountFieldForType(this.value);
+    });
+    document.getElementById('accountForm').addEventListener('submit', async(e) => {
+        e.preventDefault();
+        let id   = document.getElementById('accountId').value;
+        let type = document.getElementById('type').value;
+        let amount = type === 'INVESTMENT' ? (parseFloat(document.getElementById('amount').value) || 0) : parseFloat(document.getElementById('amount').value);
+        let payload = { bankName: document.getElementById('bankName').value.trim(), amount, type, comment: document.getElementById('comment').value.trim() || null };
+        if (DEPOSIT_LIKE_TYPES.includes(type)) {
+            let endDate = type === 'SAVINGS' ? null : document.getElementById('depositEndDate').value;
+            let ipDate = document.getElementById('depositInterestPaymentDate').value, ir = document.getElementById('depositInterestRate').value;
+            payload.depositInfoDto = { endDate: endDate || null, interestPaymentDate: ipDate || null, interestRate: ir ? parseFloat(ir) : null };
+        }
+        try { showLoading(true); if (id) await updateAccount(parseInt(id), payload); else await createAccount(payload); closeAccountModal(); await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Сохранено', 'success'); }
+        catch(e) { showToast('Ошибка: ' + e.message, 'error'); }
+        finally { showLoading(false); }
+    });
+    document.getElementById('cashbackForm').addEventListener('submit', async(e) => {
+        e.preventDefault();
+        let id = document.getElementById('cashbackId').value;
+        let payload = { accountId: parseInt(document.getElementById('cashbackAccountId').value), category: document.getElementById('cashbackCategory').value.trim(), percentage: parseInt(document.getElementById('cashbackPercentage').value) };
+        try { showLoading(true); if (id) await updateCashback(parseInt(id), payload); else await createCashback(payload); closeCashbackModal(); await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Кешбек сохранён', 'success'); }
+        catch(e) { showToast('Ошибка: ' + e.message, 'error'); }
+        finally { showLoading(false); }
+    });
+
+    document.getElementById('createAccountBtn').onclick  = () => openAccountModal('Создание счёта');
+    document.getElementById('viewAllCashbacksBtn').onclick = openAllCashbacksModal;
+    document.getElementById('loadHistoryBtn').onclick     = loadHistoricalData;
+    document.getElementById('saveSnapshotBtn').onclick = async () => {
+        if (!confirm('Создать снапшот финансовых данных за прошлый месяц?')) return;
+        try {
+            showLoading(true);
+            const res = await fetch(`${API_HISTORY}/snapshots/create`, { method: 'POST' });
+            const text = await res.text();
+            if (res.ok) {
+                const isSuccess = text.toLowerCase().includes('успешно');
+                showToast(text || 'Снапшот сохранён', isSuccess ? 'success' : 'info');
+                await loadAvailableSnapshots(); // обновим список месяцев в селекте
+            } else {
+                showToast('Ошибка: ' + (text || res.statusText), 'error');
+            }
+        } catch (e) {
+            showToast('Ошибка: ' + e.message, 'error');
+        } finally {
+            showLoading(false);
+        }
+    };
+    document.getElementById('showCurrentBtn').onclick     = loadCurrentData;
+
+    window.onclick = (e) => {
+        if (e.target === document.getElementById('accountModal'))      closeAccountModal();
+        if (e.target === document.getElementById('cashbackModal'))     closeCashbackModal();
+        if (e.target === document.getElementById('allCashbacksModal')) closeAllCashbacksModal();
+        if (e.target === document.getElementById('securityModal'))     closeSecurityModal();
+    };
+
+    /* ── Boot ─────────────────────────────────────────────────────────── */
+    loadAvailableSnapshots();
+    fetchSummaryAndAccounts();
+    loadStackedBarChartFromBackend();
+</script>
+</body>
+</html>
