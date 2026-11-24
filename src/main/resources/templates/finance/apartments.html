@@ -11,6 +11,7 @@
     main { max-width: 1120px; margin: auto; padding: 48px 24px 80px; }
     nav { display: flex; justify-content: space-between; gap: 20px; align-items: center; margin-bottom: 80px; }
     nav a { color: #bfc4d8; text-decoration: none; padding: 10px 0; }
+    nav a:hover { color: #c1b6ff; }
     .brand { font-weight: 650; color: #f2f3fa; }
     .eyebrow { color: #a59bff; text-transform: uppercase; font-size: 12px; letter-spacing: .16em; }
     h1 { font-size: clamp(36px, 6vw, 60px); letter-spacing: -.04em; margin: 16px 0; }
@@ -18,7 +19,7 @@
     .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 40px; }
     .card { display: flex; flex-direction: column; min-height: 310px; padding: 32px; border: 1px solid #33364c; border-radius: 24px; background: #171a28; color: inherit; text-decoration: none; transition: border-color .2s, transform .2s; }
     .card:hover { transform: translateY(-4px); border-color: #a59bff; }
-    a:focus-visible { outline: 3px solid #a59bff; outline-offset: 6px; }
+    :is(a, button, input, textarea):focus-visible { outline: 3px solid #a59bff; outline-offset: 4px; }
     .icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; font-size: 26px; background: #302a49; color: #b6a6ff; }
     .cian .icon { background: #193054; color: #75b0ff; }
     h2 { font-size: 28px; margin: 24px 0 12px; }
@@ -26,13 +27,75 @@
     .open { margin-top: auto; color: #c1b6ff; font-weight: 600; }
     .cian .open { color: #8cbbff; }
     .note { color: #8189a5; font-size: 13px; margin-top: 24px; line-height: 1.7; }
-    @media (max-width: 650px) { main { padding: 24px 18px; } nav { margin-bottom: 48px; } .cards { grid-template-columns: 1fr; } .card { min-height: 280px; padding: 26px; } }
+    .apartment-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; margin-top: 36px; }
+    .apartment-list { padding: clamp(20px, 4vw, 32px); border: 1px solid #33364c; border-radius: 24px; background: #171a28; scroll-margin-top: 24px; }
+    .list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .list-heading h2 { margin: 0; }
+    .apartment-list [hidden] { display: none; }
+    .list-form, .list-row { display: grid; align-items: start; gap: 12px; }
+    .list-form { grid-template-columns: minmax(0, 1fr); }
+    .list-form > .list-button { justify-self: start; }
+    .list-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+    .list-row > .list-actions { grid-column: 3; grid-row: 1; }
+    .list-input { width: 100%; min-height: 68px; padding: 10px 12px; border: 1px solid #444760; border-radius: 10px; background: #10121d; color: inherit; font: inherit; resize: vertical; }
+    .list-input::placeholder { color: #a8aec6; }
+    .list-description-field { display: grid; gap: 6px; color: #a8aec6; font-size: 14px; }
+    .list-description-field .list-input { color: #eff1fa; }
+    .list-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .list-button { min-height: 40px; padding: 8px 12px; border: 1px solid #444760; border-radius: 10px; background: transparent; color: #d8d9e8; font: inherit; font-size: 14px; cursor: pointer; }
+    .list-button:hover:not(:disabled) { border-color: #a59bff; }
+    .list-button:disabled { opacity: .55; cursor: default; }
+    .list-primary { border-color: #c1b6ff; background: #c1b6ff; color: #171326; font-weight: 650; }
+    .list-primary:hover:not(:disabled) { background: #d1c9ff; }
+    .list-delete { color: #ffb8c3; }
+    .list-items { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .list-item { position: relative; padding: 8px; border: 1px solid #33364c; border-radius: 12px; background: #1b1e2e; }
+    .list-drag-handle { display: grid; place-items: center; align-self: start; width: 44px; height: 44px; padding: 0; color: #c1b6ff; cursor: grab; touch-action: none; user-select: none; }
+    .list-drag-handle::before { content: ''; width: 12px; height: 18px; background: radial-gradient(circle, currentColor 1.4px, transparent 1.8px) 0 0 / 6px 6px; }
+    .list-drag-handle:active { cursor: grabbing; }
+    .list-drag-handle[aria-disabled="true"] { cursor: default; opacity: .45; }
+    .list-item.is-dragging { opacity: .45; }
+    .list-item[data-drop]::after { content: ''; position: absolute; inset-inline: 0; height: 3px; border-radius: 3px; background: #c1b6ff; pointer-events: none; }
+    .list-item[data-drop="before"]::after { top: -8px; }
+    .list-item[data-drop="after"]::after { bottom: -8px; }
+    .list-drag-preview { position: fixed; z-index: 5; inset: 0 auto auto 0; width: min(280px, calc(100vw - 24px)); padding: 10px 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid #c1b6ff; border-radius: 12px; background: #302a49; box-shadow: 0 8px 24px #0006; pointer-events: none; }
+    .list-label { padding: 8px 0; line-height: 1.5; }
+    .list-text, .list-description { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .list-description { grid-column: 2 / -1; margin: 0 0 8px; color: #a8aec6; font-size: 14px; line-height: 1.5; }
+    .list-empty, .list-status, .list-order-help { color: #a8aec6; font-size: 14px; margin: 12px 0 0; }
+    .list-status:empty { margin: 0; }
+    .list-status[data-error] { color: #ffb8c3; }
+    .list-retry { margin-top: 8px; }
+    .prompt-trigger { display: grid; place-items: center; flex: none; width: 36px; min-height: 36px; padding: 0; background: #e9ecff; }
+    .prompt-trigger:hover:not(:disabled) { background: #fff; }
+    .prompt-dialog { width: min(640px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: clamp(16px, 4vw, 28px); overflow: auto; border: 1px solid #444760; border-radius: 20px; background: #171a28; color: #eff1fa; }
+    .prompt-dialog::backdrop { background: #090b14c9; }
+    .prompt-dialog-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .prompt-dialog-heading h2 { margin: 0; font-size: clamp(20px, 5vw, 25px); }
+    .prompt-close { flex: none; width: 36px; min-height: 36px; padding: 0; font-size: 22px; line-height: 1; }
+    .prompt-area + .prompt-area { margin-top: 20px; }
+    .prompt-area label { display: block; margin-bottom: 8px; font-weight: 600; }
+    .prompt-area textarea { display: block; margin-bottom: 10px; }
+    .prompt-area a.list-button { display: inline-flex; align-items: center; text-decoration: none; }
+    .prompt-area [hidden] { display: none; }
+    @media (max-width: 900px) { .apartment-lists { grid-template-columns: 1fr; } }
+    @media (max-width: 650px) {
+      main { padding: 24px 18px; }
+      nav { margin-bottom: 48px; }
+      .cards { grid-template-columns: 1fr; }
+      .card { min-height: 280px; padding: 26px; }
+      .list-row { grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; }
+      .list-row > .list-actions { grid-column: 2; grid-row: auto; }
+    }
     @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
   </style>
 </head>
 <body>
 <main>
-  <nav aria-label="Навигация"><span class="brand">Квартиры</span><a href="/page/finance">← Финансы</a></nav>
+  <nav aria-label="Навигация">
+    <span class="brand">Квартиры</span>
+    <a href="/page/finance">← Финансы</a>
+  </nav>
   <div class="eyebrow">Поиск недвижимости</div>
   <h1>Выберите площадку</h1>
   <p class="intro">Собирайте объявления, изучайте квартиры на карте и сравнивайте предложения с помощью AI.</p>
@@ -51,6 +114,128 @@
     </a>
   </div>
   <p class="note">У каждой площадки своя база объявлений. Город и фильтры задаются на странице поиска выбранной площадки.</p>
+  <div class="apartment-lists">
+    <section class="apartment-list" id="apartment-questions" aria-labelledby="apartment-questions-title">
+      <div class="list-heading">
+        <h2 id="apartment-questions-title">Вопросы по квартирам</h2>
+        <button type="button" class="list-button prompt-trigger" data-list-prompt="questions" aria-haspopup="dialog" aria-controls="list-prompt-dialog" aria-label="Промпт для вопросов по квартирам" title="Промпт для вопросов по квартирам">
+          <img src="/img/deepseek.png" alt="" width="20" height="20">
+        </button>
+      </div>
+      <form class="list-form" id="question-add-form">
+        <textarea class="list-input" name="text" aria-label="Новый вопрос" placeholder="Введите вопрос" rows="2" maxlength="1000" required disabled></textarea>
+        <label class="list-description-field">
+          Описание
+          <textarea class="list-input" name="description" rows="3" maxlength="10000" placeholder="Необязательно" disabled></textarea>
+        </label>
+        <button type="submit" class="list-button list-primary" disabled>Добавить</button>
+      </form>
+      <p class="list-status" id="question-status" role="status">Загружаем вопросы…</p>
+      <button type="button" class="list-button list-retry" id="question-retry" hidden>Повторить загрузку</button>
+      <p class="list-empty" id="question-empty" hidden>Список пока пуст.</p>
+      <p class="list-order-help" id="apartment-questions-order-help" hidden></p>
+      <ul class="list-items" id="question-list" role="list" hidden></ul>
+      <template id="question-item-template">
+        <li class="list-item">
+          <div class="list-row">
+            <button type="button" class="list-button list-drag-handle" aria-label="Переместить вопрос" aria-keyshortcuts="ArrowUp ArrowDown"></button>
+            <div class="list-label"><span class="list-text"></span></div>
+            <p class="list-description" hidden></p>
+            <div class="list-actions">
+              <button type="button" class="list-button list-edit">Изменить</button>
+              <button type="button" class="list-button list-delete">Удалить</button>
+            </div>
+          </div>
+          <form class="list-form" hidden>
+            <textarea class="list-input" name="text" aria-label="Текст вопроса" rows="2" maxlength="1000" required></textarea>
+            <label class="list-description-field">
+              Описание
+              <textarea class="list-input" name="description" rows="3" maxlength="10000" placeholder="Необязательно"></textarea>
+            </label>
+            <div class="list-actions">
+              <button type="submit" class="list-button list-primary">Сохранить</button>
+              <button type="button" class="list-button list-cancel">Отмена</button>
+            </div>
+          </form>
+          <p class="list-status" role="status"></p>
+        </li>
+      </template>
+    </section>
+    <section class="apartment-list" id="apartment-criteria" aria-labelledby="apartment-criteria-title">
+      <div class="list-heading">
+        <h2 id="apartment-criteria-title">Критерии покупки квартиры</h2>
+        <button type="button" class="list-button prompt-trigger" data-list-prompt="criteria" aria-haspopup="dialog" aria-controls="list-prompt-dialog" aria-label="Промпт для критериев покупки" title="Промпт для критериев покупки">
+          <img src="/img/deepseek.png" alt="" width="20" height="20">
+        </button>
+      </div>
+      <form class="list-form">
+        <textarea class="list-input" name="text" aria-label="Новый критерий" placeholder="Например, не более 15 минут пешком до метро" rows="2" maxlength="1000" required disabled></textarea>
+        <label class="list-description-field">
+          Описание
+          <textarea class="list-input" name="description" rows="3" maxlength="10000" placeholder="Необязательно" disabled></textarea>
+        </label>
+        <button type="submit" class="list-button list-primary" disabled>Добавить</button>
+      </form>
+      <p class="list-status" role="status">Загружаем критерии…</p>
+      <button type="button" class="list-button list-retry" hidden>Повторить загрузку</button>
+      <p class="list-empty" hidden>Критериев пока нет.</p>
+      <p class="list-order-help" id="apartment-criteria-order-help" hidden></p>
+      <ul class="list-items" role="list" hidden></ul>
+      <template>
+        <li class="list-item">
+          <div class="list-row">
+            <button type="button" class="list-button list-drag-handle" aria-label="Переместить критерий" aria-keyshortcuts="ArrowUp ArrowDown"></button>
+            <div class="list-label"><span class="list-text"></span></div>
+            <p class="list-description" hidden></p>
+            <div class="list-actions">
+              <button type="button" class="list-button list-edit">Изменить</button>
+              <button type="button" class="list-button list-delete">Удалить</button>
+            </div>
+          </div>
+          <form class="list-form" hidden>
+            <textarea class="list-input" name="text" aria-label="Текст критерия" rows="2" maxlength="1000" required></textarea>
+            <label class="list-description-field">
+              Описание
+              <textarea class="list-input" name="description" rows="3" maxlength="10000" placeholder="Необязательно"></textarea>
+            </label>
+            <div class="list-actions">
+              <button type="submit" class="list-button list-primary">Сохранить</button>
+              <button type="button" class="list-button list-cancel">Отмена</button>
+            </div>
+          </form>
+          <p class="list-status" role="status"></p>
+        </li>
+      </template>
+    </section>
+  </div>
 </main>
+<dialog id="list-prompt-dialog" class="prompt-dialog" aria-labelledby="list-prompt-title">
+  <header class="prompt-dialog-heading">
+    <h2 id="list-prompt-title"></h2>
+    <button type="button" class="list-button prompt-close" id="list-prompt-close" aria-label="Закрыть окно" autofocus>×</button>
+  </header>
+  <div class="prompt-area">
+    <label for="list-prompt-template">Шаблон промпта</label>
+    <textarea class="list-input" id="list-prompt-template" rows="7" aria-describedby="list-prompt-template-status" disabled></textarea>
+    <div class="list-actions">
+      <button type="button" class="list-button" id="list-prompt-insert" disabled>Вставить <code id="list-prompt-variable"></code></button>
+      <button type="button" class="list-button list-primary" id="list-prompt-save" disabled>Сохранить шаблон</button>
+      <button type="button" class="list-button" id="list-prompt-retry" hidden>Повторить загрузку</button>
+    </div>
+    <p class="list-status" id="list-prompt-template-status" role="status"></p>
+  </div>
+  <div class="prompt-area">
+    <label for="list-prompt-result">Готовый промпт</label>
+    <textarea class="list-input" id="list-prompt-result" rows="6" placeholder="Здесь появится собранный промпт"></textarea>
+    <div class="list-actions">
+      <button type="button" class="list-button list-primary" id="list-prompt-build" disabled>Собрать промпт</button>
+      <button type="button" class="list-button" id="list-prompt-copy" disabled>Скопировать</button>
+      <a class="list-button" href="https://chat.deepseek.com/" target="_blank" rel="noopener noreferrer">Открыть DeepSeek ↗</a>
+    </div>
+    <p class="list-status" id="list-prompt-result-status" role="status"></p>
+  </div>
+</dialog>
+<script type="module" src="/js/apartment-lists.js?v=20261124-4"></script>
+<script type="module" src="/js/apartment-list-prompts.js?v=20261124-1"></script>
 </body>
 </html>

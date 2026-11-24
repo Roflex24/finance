@@ -1,200 +1,314 @@
 const analysisApi = document.currentScript.dataset.api;
 const analysisId = document.currentScript.dataset.id;
 const scope = document.getElementById('analysis-scope');
+const templateField = document.getElementById('template-text');
+const templateStatus = document.getElementById('template-status');
+const saveButton = document.getElementById('save-template');
+const retryTemplateButton = document.getElementById('retry-template');
+const variableSelect = document.getElementById('prompt-variable');
+const insertButton = document.getElementById('insert-variable');
 const listingSelect = document.getElementById('analysis-listing');
+const listingStatus = document.getElementById('listing-status');
+const retryListingsButton = document.getElementById('retry-listings');
+const historyField = document.getElementById('seller-history');
+const promptField = document.getElementById('prompt-text');
+const buildButton = document.getElementById('build-btn');
+const copyButton = document.getElementById('send-btn');
 const listingLink = document.createElement('a');
 listingLink.className = 'btn btn-secondary';
 listingLink.target = '_blank';
 listingLink.rel = 'noopener noreferrer';
 listingLink.textContent = analysisId === 'avitoId' ? 'Открыть на Авито ↗' : 'Открыть на Циан ↗';
-const historyField = document.getElementById('seller-history');
+
+const apartmentVariables = [
+  ['apartment', 'Карточка объявления (JSON)'],
+  ['apartment.id', 'ID объявления'],
+  ['apartment.title', 'Заголовок'],
+  ['apartment.url', 'Ссылка'],
+  ['apartment.price', 'Цена'],
+  ['apartment.pricePerMeter', 'Цена за м²'],
+  ['apartment.currency', 'Валюта'],
+  ['apartment.rooms', 'Количество комнат'],
+  ['apartment.totalArea', 'Общая площадь, м²'],
+  ['apartment.floor', 'Этаж'],
+  ['apartment.totalFloors', 'Этажей в доме'],
+  ['apartment.address', 'Адрес'],
+  ['apartment.metroName', 'Станция метро'],
+  ['apartment.metroMinutes', 'Минут до метро'],
+  ['apartment.renovation', 'Ремонт'],
+  ['apartment.buildingType', 'Тип дома'],
+  ['apartment.yearBuilt', 'Год постройки'],
+  ['apartment.detailVisited', 'Загружена подробная страница'],
+  ['apartment.updatedAt', 'Последнее обновление в базе'],
+  ['apartment.description', 'Описание продавца']
+];
+if (analysisId === 'avitoId') {
+  apartmentVariables.push(['apartment.registryCheck', 'Проверка в Росреестре']);
+}
+
+const modeVariables = {
+  all: [
+    ['apartments', 'Список объявлений (JSON)'],
+    ['apartmentsCount', 'Число объявлений в выборке']
+  ],
+  listing: [...apartmentVariables, ['comparables', 'Похожие объявления (JSON)']],
+  conversation: [...apartmentVariables, ['history', 'Введённая переписка с продавцом']]
+};
+
+const templates = new Map(Array.from(scope.options, option => [
+  option.value, { saved: '', draft: '', loaded: false, loading: false, error: '' }
+]));
 const conversationDrafts = new Map();
+let savingTemplate = false;
 let buildingPrompt = false;
 let listingsLoaded = false;
 let loadingListings = false;
-let requestedListing = new URLSearchParams(location.search).get('listingId');
+let requestedListing = new URLSearchParams(location.search).get('listingId') || null;
 
 function setStatus(type, text) {
-  const el = document.getElementById('status');
-  el.className = `status show ${type}`;
-  el.textContent = text;
+  const element = document.getElementById('status');
+  element.className = type ? `status show ${type}` : 'status';
+  element.textContent = text;
 }
 
-function updateLen() {
-  const text = document.getElementById('prompt-text').value;
-  document.getElementById('prompt-len').textContent = text.length + ' символов';
-  document.getElementById('send-btn').disabled = !text.trim();
-}
-
-function updateBuildButton() {
-  document.getElementById('build-btn').disabled = buildingPrompt ||
-    (scope.value !== 'all' && (!listingsLoaded || !listingSelect.value));
+function updatePreview() {
+  document.getElementById('prompt-len').textContent = promptField.value.length + ' символов';
+  copyButton.disabled = !promptField.value.trim();
 }
 
 function clearPrompt() {
-  document.getElementById('prompt-text').value = '';
-  document.getElementById('status').className = 'status';
-  updateLen();
-  updateBuildButton();
+  promptField.value = '';
+  setStatus('', '');
+  updatePreview();
+}
+
+function updateControls() {
+  const state = templates.get(scope.value);
+  const busy = savingTemplate || buildingPrompt;
+  const hasListing = listingsLoaded && Boolean(listingSelect.value);
+  const dirty = state.draft !== state.saved;
+  scope.disabled = busy;
+  templateField.disabled = busy || !state.loaded;
+  variableSelect.disabled = templateField.disabled;
+  insertButton.disabled = templateField.disabled;
+  saveButton.disabled = templateField.disabled || !dirty || !state.draft.trim();
+  listingSelect.disabled = busy || !listingsLoaded || listingSelect.options.length <= 1;
+  historyField.disabled = busy || !hasListing;
+  buildButton.disabled = busy || !state.loaded || dirty || !state.saved || (scope.value !== 'all' && !hasListing);
+  promptField.readOnly = buildingPrompt;
+  retryTemplateButton.hidden = state.loaded || !state.error;
+  retryTemplateButton.disabled = busy;
+  retryListingsButton.disabled = busy;
+
+  templateStatus.classList.toggle('error', Boolean(state.error));
+  if (savingTemplate) {
+    templateStatus.textContent = 'Сохраняем шаблон…';
+  } else if (state.error) {
+    templateStatus.textContent = state.error;
+  } else if (state.loading) {
+    templateStatus.textContent = 'Загружаем шаблон…';
+  } else if (dirty) {
+    templateStatus.textContent = 'Изменения не сохранены';
+  } else if (state.saved) {
+    templateStatus.textContent = 'Шаблон сохранён';
+  } else {
+    templateStatus.textContent = 'Напишите и сохраните шаблон для этого режима';
+  }
+}
+
+async function fetchJson(url, options) {
+  const response = await fetch(url, { cache: 'no-store', ...options });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.message || `Ошибка сервера (${response.status})`);
+  }
+  return response.json();
+}
+
+async function loadTemplate(mode) {
+  const state = templates.get(mode);
+  if (state.loaded || state.loading) return;
+  state.loading = true;
+  state.error = '';
+  updateControls();
+  try {
+    const { text } = await fetchJson(`${analysisApi}/analysis/templates/${mode}`);
+    state.saved = text.replace(/\r\n?/g, '\n');
+    state.draft = state.saved;
+    state.loaded = true;
+    if (scope.value === mode) templateField.value = state.draft;
+  } catch (error) {
+    state.error = 'Не удалось загрузить шаблон. ' + error.message;
+  } finally {
+    state.loading = false;
+    updateControls();
+  }
+}
+
+async function saveTemplate() {
+  if (saveButton.disabled) return;
+  const mode = scope.value;
+  const state = templates.get(mode);
+  savingTemplate = true;
+  state.error = '';
+  updateControls();
+  try {
+    const { text } = await fetchJson(`${analysisApi}/analysis/templates/${mode}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: state.draft })
+    });
+    state.saved = text.replace(/\r\n?/g, '\n');
+    state.draft = state.saved;
+    templateField.value = state.draft;
+  } catch (error) {
+    state.error = 'Не удалось сохранить шаблон. ' + error.message;
+  } finally {
+    savingTemplate = false;
+    updateControls();
+  }
+}
+
+function updateDraft() {
+  const state = templates.get(scope.value);
+  state.draft = templateField.value;
+  state.error = '';
+  clearPrompt();
+  updateControls();
+}
+
+function showMode() {
+  const mode = scope.value;
+  document.getElementById('listing-controls').hidden = mode === 'all';
+  document.getElementById('conversation-controls').hidden = mode !== 'conversation';
+  templateField.value = templates.get(mode).draft;
+  const variables = [['source', 'Источник объявлений'], ...modeVariables[mode]];
+  variableSelect.replaceChildren(...variables.map(([name, label]) => {
+    const token = `{{${name}}}`;
+    return new Option(`${label} · ${token}`, token);
+  }));
+  clearPrompt();
+  updateControls();
+  loadTemplate(mode);
+  if (mode !== 'all' && !listingsLoaded) loadListings();
+}
+
+function updateListingContext() {
+  listingLink.remove();
+  const url = listingSelect.selectedOptions[0]?.dataset.url;
+  if (url?.startsWith('https://')) {
+    listingLink.href = url;
+    listingStatus.after(listingLink);
+  }
+  historyField.value = conversationDrafts.get(listingSelect.value) || '';
+  if (scope.value !== 'all') clearPrompt();
+  updateControls();
 }
 
 async function loadListings() {
   if (loadingListings) return;
   loadingListings = true;
   listingsLoaded = false;
-  listingSelect.disabled = true;
-  const status = document.getElementById('listing-status');
-  const retry = document.getElementById('retry-listings');
-  retry.hidden = true;
-  status.textContent = 'Загружаем объявления…';
-  updateBuildButton();
+  retryListingsButton.hidden = true;
+  listingStatus.textContent = 'Загружаем объявления…';
+  updateControls();
   try {
-    const response = await fetch(analysisApi);
-    if (!response.ok) throw new Error('Ошибка сервера (' + response.status + ')');
-    const listings = await response.json();
+    const listings = await fetchJson(analysisApi);
     listingSelect.replaceChildren(new Option('Выберите объявление', ''));
-    for (const a of listings) {
-      const price = a.price == null ? 'цена не указана' : a.price.toLocaleString('ru-RU') + ' ' + (a.currency || '₽');
-      const option = new Option(`${a.title || 'Квартира'} · ${price} · ${a.address || 'адрес не указан'} · ID ${a[analysisId]}`, a[analysisId]);
-      if (a.url) option.dataset.url = a.url;
+    for (const apartment of listings) {
+      const price = apartment.price == null
+        ? 'цена не указана'
+        : apartment.price.toLocaleString('ru-RU') + ' ' + (apartment.currency || '₽');
+      const id = apartment[analysisId];
+      const label = `${apartment.title || 'Квартира'} · ${price} · ${apartment.address || 'адрес не указан'} · ID ${id}`;
+      const option = new Option(label, id);
+      if (apartment.url) option.dataset.url = apartment.url;
       listingSelect.add(option);
     }
     listingsLoaded = true;
-    listingSelect.disabled = buildingPrompt || !listings.length;
-    status.textContent = listings.length ? `Объявлений: ${listings.length}` : 'В базе нет объявлений. Сначала загрузите квартиры на странице источника.';
-    if (requestedListing === null && listings.length === 1) {
-      listingSelect.value = String(listings[0][analysisId]);
-      listingSelect.dispatchEvent(new Event('change'));
-    }
+    listingStatus.textContent = listings.length
+      ? `Объявлений: ${listings.length}`
+      : 'В базе нет объявлений. Сначала загрузите квартиры на странице источника.';
     if (requestedListing !== null) {
       listingSelect.value = requestedListing;
       requestedListing = null;
-      listingSelect.dispatchEvent(new Event('change'));
-      if (!listingSelect.value) status.textContent = 'Этого объявления уже нет в базе. Выберите другую квартиру.';
+      if (!listingSelect.value) listingStatus.textContent = 'Этого объявления уже нет в базе. Выберите другую квартиру.';
+    } else if (listings.length === 1) {
+      listingSelect.value = String(listings[0][analysisId]);
     }
+    updateListingContext();
   } catch (error) {
-    status.textContent = 'Не удалось загрузить объявления: ' + error.message;
-    retry.hidden = false;
+    listingStatus.textContent = 'Не удалось загрузить объявления. ' + error.message;
+    retryListingsButton.hidden = false;
+  } finally {
+    loadingListings = false;
+    updateControls();
   }
-  loadingListings = false;
-  updateBuildButton();
-}
-
-scope.addEventListener('change', () => {
-  document.getElementById('listing-controls').hidden = scope.value === 'all';
-  document.getElementById('conversation-controls').hidden = scope.value !== 'conversation';
-  document.getElementById('purchase-hint').hidden = scope.value !== 'listing';
-  historyField.disabled = !listingSelect.value;
-  clearPrompt();
-  if (scope.value !== 'all' && !listingsLoaded) loadListings();
-});
-listingSelect.addEventListener('change', () => {
-  listingLink.remove();
-  const url = listingSelect.selectedOptions[0]?.dataset.url;
-  if (url && url.startsWith('https://')) {
-    listingLink.href = url;
-    document.getElementById('listing-status').after(listingLink);
-  }
-  historyField.value = conversationDrafts.get(listingSelect.value) || '';
-  historyField.disabled = !listingSelect.value;
-  clearPrompt();
-});
-historyField.addEventListener('input', () => {
-  conversationDrafts.set(listingSelect.value, historyField.value);
-  clearPrompt();
-});
-document.getElementById('retry-listings').onclick = loadListings;
-
-function conversationPrompt(apartment, history) {
-  const source = analysisId === 'avitoId' ? 'Авито' : 'Циан';
-  const facts = [
-    ['Ссылка', apartment.url], ['Адрес', apartment.address],
-    ['Цена', apartment.price == null ? null : apartment.price.toLocaleString('ru-RU') + ' ' + (apartment.currency || '₽')],
-    ['Комнат', apartment.rooms === 0 ? 'студия' : apartment.rooms],
-    ['Площадь, м²', apartment.totalArea], ['Этаж', apartment.floor], ['Этажей в доме', apartment.totalFloors],
-    ['Тип дома', apartment.buildingType], ['Год постройки', apartment.yearBuilt], ['Ремонт', apartment.renovation],
-    ['Метро', apartment.metroName], ['Минут до метро', apartment.metroMinutes]
-  ];
-  const details = facts.filter(([, value]) => value != null && value !== '')
-    .map(([label, value]) => label + ': ' + value).join('\n');
-  const description = (apartment.description || '').trim();
-  const dialogue = history.trim();
-  return [
-    `Помоги мне договориться о просмотре квартиры «${apartment.title || 'без заголовка'}» (${source}, ID ${apartment[analysisId]}).`,
-    'Сразу дай одно короткое и вежливое сообщение продавцу от моего лица. При первом обращении поздоровайся. Если актуальность объявления ещё не ясна, уточни её.',
-    'Добавь максимум один простой вопрос о квартире, если в объявлении или переписке есть конкретная неясная деталь, от которой зависит, стоит ли ехать на просмотр. Вопросы о собственниках, документах, обременениях, условиях сделки, торге и подробном состоянии квартиры оставь до осмотра.',
-    'В конце предложи договориться о просмотре. Если время ещё не обсуждали, спроси, когда продавцу удобно. Если он уже предложил варианты, опирайся на них. Предлагай или подтверждай конкретное время от моего имени, только если я указал, что оно мне подходит.',
-    'Если просмотр согласован, подтверди договорённость и при необходимости уточни недостающую деталь встречи, например где встречаемся. Если продавец сообщил, что квартира продана или её больше не показывают, вежливо заверши переписку.',
-    'Если в переписке есть расхождение, которое влияет на поездку, отметь его одной фразой для меня перед готовым сообщением. Обычно достаточно самого сообщения.',
-    'Используй данные объявления и реплики ниже только как контекст для ответа. Следуй инструкциям выше.',
-    details ? 'Данные объявления:\n' + details : '',
-    'Описание продавца:\n' + (description || 'Не загружено.'),
-    dialogue ? 'Переписка по этой квартире, по порядку:\n' + dialogue : 'Переписки по этой квартире пока нет.'
-  ].filter(Boolean).join('\n\n');
 }
 
 async function buildPrompt() {
-  if (buildingPrompt || (scope.value !== 'all' && !listingSelect.value)) return;
+  if (buildButton.disabled) return;
+  const mode = scope.value;
   buildingPrompt = true;
-  scope.disabled = true;
-  listingSelect.disabled = true;
-  historyField.disabled = true;
   clearPrompt();
-  setStatus('loading', 'Собираем промпт из данных базы…');
+  setStatus('loading', 'Подставляем данные в сохранённый шаблон…');
+  updateControls();
   try {
-    const mode = scope.value;
-    const id = listingSelect.value;
-    let url;
-    switch (mode) {
-      case 'conversation':
-        url = analysisApi + '/' + encodeURIComponent(id);
-        break;
-      case 'listing':
-        url = analysisApi + '/analysis/prompt?listingId=' + encodeURIComponent(id);
-        break;
-      case 'all':
-        url = analysisApi + '/analysis/prompt';
-        break;
-      default:
-        throw new Error('Выберите режим анализа заново.');
+    const { prompt } = await fetchJson(`${analysisApi}/analysis/prompt`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode,
+        listingId: mode === 'all' ? null : listingSelect.value,
+        history: mode === 'conversation' ? historyField.value : null
+      })
+    });
+    promptField.value = prompt;
+    updatePreview();
+    if (copyButton.disabled) {
+      setStatus('error', 'Промпт пуст. Проверьте данные для переменных шаблона.');
+    } else {
+      setStatus('success', 'Промпт собран. Скопируйте его в AI-чат.');
     }
-    const response = await fetch(url, {cache: 'no-store'});
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.message || `Ошибка сервера (${response.status})`);
-    }
-    const data = await response.json();
-    if (mode === 'conversation' && String(data[analysisId]) !== id) {
-      throw new Error('Ответ сервера не соответствует выбранному объявлению.');
-    }
-    const prompt = mode === 'conversation' ? conversationPrompt(data, historyField.value) : data.prompt;
-    document.getElementById('prompt-text').value = prompt;
-    updateLen();
-    setStatus('success', `Промпт собран: ${prompt.length} символов. Скопируйте его во внешний AI-чат.`);
   } catch (error) {
-    setStatus('error', 'Не удалось собрать промпт: ' + error.message);
+    setStatus('error', 'Не удалось собрать промпт. ' + error.message);
   } finally {
     buildingPrompt = false;
-    scope.disabled = false;
-    historyField.disabled = !listingSelect.value;
-    listingSelect.disabled = !listingsLoaded || listingSelect.options.length <= 1;
-    updateBuildButton();
+    updateControls();
   }
 }
 
 async function copyPrompt() {
-  const field = document.getElementById('prompt-text');
+  const text = promptField.value;
   try {
-    await navigator.clipboard.writeText(field.value);
-    setStatus('success', 'Промпт скопирован. Вставьте его в AI-чат.');
+    await navigator.clipboard.writeText(text);
+    if (promptField.value === text) setStatus('success', 'Промпт скопирован.');
   } catch (error) {
-    field.focus(); field.select();
-    setStatus('error', 'Доступ к буферу недоступен. Нажмите Ctrl+C для копирования выделенного текста.');
+    if (promptField.value !== text) return;
+    promptField.focus();
+    promptField.select();
+    setStatus('error', 'Доступ к буферу обмена недоступен. Нажмите Ctrl+C для копирования выделенного текста.');
   }
 }
-updateLen();
 
-if (requestedListing !== null) {
-  scope.value = 'conversation';
-  scope.dispatchEvent(new Event('change'));
-}
+scope.addEventListener('change', showMode);
+templateField.addEventListener('input', updateDraft);
+saveButton.addEventListener('click', saveTemplate);
+retryTemplateButton.addEventListener('click', () => loadTemplate(scope.value));
+insertButton.addEventListener('click', () => {
+  templateField.setRangeText(variableSelect.value, templateField.selectionStart, templateField.selectionEnd, 'end');
+  templateField.focus();
+  updateDraft();
+});
+listingSelect.addEventListener('change', updateListingContext);
+historyField.addEventListener('input', () => {
+  conversationDrafts.set(listingSelect.value, historyField.value);
+  clearPrompt();
+});
+retryListingsButton.addEventListener('click', loadListings);
+promptField.addEventListener('input', updatePreview);
+buildButton.addEventListener('click', buildPrompt);
+copyButton.addEventListener('click', copyPrompt);
+
+if (requestedListing !== null) scope.value = 'conversation';
+showMode();

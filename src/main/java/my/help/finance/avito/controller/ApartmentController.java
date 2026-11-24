@@ -2,10 +2,17 @@ package my.help.finance.avito.controller;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import my.help.finance.avito.dto.*;
+import my.help.finance.apartments.prompt.ApartmentAnalysisService;
+import my.help.finance.apartments.prompt.ApartmentPromptPayload.BuildRequest;
+import my.help.finance.apartments.prompt.ApartmentPromptPayload.BuildResponse;
+import my.help.finance.apartments.prompt.ApartmentPromptPayload.Template;
+import my.help.finance.apartments.prompt.ApartmentPromptService;
+import my.help.finance.apartments.prompt.PromptMode;
+import my.help.finance.apartments.prompt.PromptSource;
+import my.help.finance.avito.dto.ParseRs;
 import my.help.finance.avito.entity.Apartment;
 import my.help.finance.avito.repository.ApartmentRepository;
-import my.help.finance.avito.service.*;
+import my.help.finance.avito.service.AvitoParserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +22,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,6 +34,7 @@ public class ApartmentController {
     private final AvitoParserService parserService;
     private final ApartmentRepository repository;
     private final ApartmentAnalysisService analysisService;
+    private final ApartmentPromptService promptService;
 
     @PostMapping(value = "/parse", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ParseRs> parseHtmlFiles(
@@ -131,12 +138,25 @@ public class ApartmentController {
             throw new IllegalArgumentException("HTML превышает 10 МБ. Загрузите данные отдельными страницами.");
     }
 
-    public record AnalysisPromptRs(String prompt, int length) {}
+    @GetMapping("/analysis/templates/{mode}")
+    public Template getTemplate(@PathVariable String mode) {
+        return new Template(promptService.getTemplate(PromptSource.AVITO, PromptMode.fromValue(mode)));
+    }
+
+    @PutMapping("/analysis/templates/{mode}")
+    public Template saveTemplate(@PathVariable String mode, @RequestBody Template template) {
+        return new Template(promptService.saveTemplate(PromptSource.AVITO, PromptMode.fromValue(mode), template.text()));
+    }
 
     @GetMapping("/analysis/prompt")
-    public AnalysisPromptRs getAnalysisPrompt(@RequestParam(required = false) String listingId) {
-        String prompt = listingId == null ? analysisService.buildAnalysisPrompt()
-                : analysisService.buildPurchasePrompt(listingId);
-        return new AnalysisPromptRs(prompt, prompt.length());
+    public BuildResponse getAnalysisPrompt(@RequestParam(required = false) String listingId) {
+        PromptMode mode = listingId == null ? PromptMode.ALL : PromptMode.LISTING;
+        return new BuildResponse(analysisService.buildPrompt(PromptSource.AVITO, mode, listingId, null));
+    }
+
+    @PostMapping("/analysis/prompt")
+    public BuildResponse buildAnalysisPrompt(@RequestBody BuildRequest request) {
+        return new BuildResponse(analysisService.buildPrompt(PromptSource.AVITO, PromptMode.fromValue(request.mode()),
+                request.listingId(), request.history()));
     }
 }

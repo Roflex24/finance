@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+    <changeSet id="20261124-1-apartment-questions-order" author="finance">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="apartment_questions" columnName="sort_order"/></not>
+        </preConditions>
+        <addColumn tableName="apartment_questions">
+            <column name="sort_order" type="INT"/>
+        </addColumn>
+    </changeSet>
+    <changeSet id="20261124-1-apartment-criteria-order" author="finance">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="apartment_purchase_criteria" columnName="sort_order"/></not>
+        </preConditions>
+        <addColumn tableName="apartment_purchase_criteria">
+            <column name="sort_order" type="INT"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

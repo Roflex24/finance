@@ -6,4 +6,9 @@
     <include file="db/changelog/20261102-2-cian-search-filters.xml"/>
     <include file="db/changelog/20261102-3-apartment-description.xml"/>
     <include file="db/changelog/20261112-1-apartment-registry-check.xml"/>
+    <include file="db/changelog/20261123-1-apartment-questions.xml"/>
+    <include file="db/changelog/20261123-2-apartment-purchase-criteria.xml"/>
+    <include file="db/changelog/20261124-1-apartment-list-order.xml"/>
+    <include file="db/changelog/20261124-2-apartment-prompt-templates.xml"/>
+    <include file="db/changelog/20261124-4-apartment-list-descriptions.xml"/>
 </databaseChangeLog>

@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" xmlns:th="http://www.thymeleaf.org"
+      th:fragment="analysisPage(source)" th:with="isCian=${source == 'cian'}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Авито — AI Анализ</title>
+    <title th:text="${isCian ? 'Циан — AI Анализ' : 'Авито — AI Анализ'}">Авито — AI Анализ</title>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -55,9 +56,10 @@
         .btn-primary{background:linear-gradient(135deg,var(--indigo) 0%,#4F46E5 100%);color:#fff;
                      box-shadow:0 4px 14px rgba(99,102,241,.3)}
         .btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 20px rgba(99,102,241,.45)}
-        .btn-primary:disabled{opacity:.38;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+        .btn:disabled{opacity:.38;cursor:not-allowed;transform:none;box-shadow:none}
         .btn-secondary{background:transparent;color:#A5B4FC;border:1px solid var(--border-lit);text-decoration:none}
-        .btn-secondary:hover{background:var(--indigo-soft);border-color:var(--indigo);color:#fff}
+        .btn-secondary:hover:not(:disabled){background:var(--indigo-soft);border-color:var(--indigo);color:#fff}
+        .btn[hidden]{display:none}
         .btn-danger{background:transparent;color:#FDA4AF;border:1px solid rgba(244,63,94,.35)}
         .btn-danger:hover:not(:disabled){background:var(--rose-soft);border-color:var(--rose);color:#fff}
         .btn-danger:disabled{opacity:.38;cursor:not-allowed}
@@ -74,6 +76,14 @@
                  line-height:1.55;padding:14px 16px;outline:none;resize:vertical;transition:border-color .2s,box-shadow .2s}
         textarea:focus{border-color:var(--indigo);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
         .hint{font-size:12.5px;color:var(--text-3);margin-bottom:16px;line-height:1.5}
+        .analysis-select{width:100%;padding:12px;background:var(--bg2);color:var(--text);
+                         border:1px solid var(--border);border-radius:var(--radius-sm)}
+        .analysis-fields{display:grid;gap:10px}
+        .analysis-fields label{font-size:.9rem;font-weight:500}
+        .variable-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+        .variable-controls select{flex:1;min-width:0}
+        .template-status{font-size:.85rem;color:var(--text-2)}
+        .template-status.error{color:#FDA4AF}
         kbd{background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:4px;
             padding:1px 6px;font-family:var(--font-num);font-size:11.5px}
     </style>
@@ -91,12 +101,12 @@
             <div class="nav-icon"><i class="fas fa-brain"></i></div>
             <div>
                 <div class="nav-title">AI Анализ квартир</div>
-                <div class="nav-sub">Готовим промпт для анализа рынка или выбранной квартиры</div>
+                <div class="nav-sub" th:text="${isCian ? 'Циан' : 'Авито'}">Авито</div>
             </div>
         </div>
         <div class="nav-actions">
-      <a href="/page/apartments" class="btn-ghost">← Квартиры</a>
-            <a href="/page/analysis" class="btn-ghost active">
+            <a href="/page/apartments" class="btn-ghost">← Квартиры</a>
+            <a href="/page/analysis" th:href="${isCian ? '/page/cian/analysis' : '/page/analysis'}" class="btn-ghost active">
                 <i class="fas fa-brain"></i> Анализ
             </a>
             <button onclick="window.location.href='/page/finance'" class="btn-ghost">
@@ -111,60 +121,62 @@
     <main>
 
         <div class="upload-card glass">
-            <h2><i class="fas fa-wand-magic-sparkles" style="color:var(--indigo)"></i> Подготовка промпта</h2>
-            <div class="hint">
-                1) Выберите анализ всей базы или конкретное объявление и нажмите «Собрать промпт».<br>
-                2) Проверьте / отредактируйте текст, если нужно.<br>
-                3) Скопируйте промпт и вставьте его в выбранный AI-чат вручную.
-            </div>
-
-            <div style="display:grid;gap:10px;margin-bottom:18px">
+            <h2><i class="fas fa-wand-magic-sparkles" style="color:var(--indigo)"></i> Шаблон промпта</h2>
+            <div class="analysis-fields">
                 <label for="analysis-scope">Что анализировать</label>
-                <select id="analysis-scope" style="padding:12px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:10px">
-                    <option value="all">Вся база — обзор рынка</option>
-                    <option value="listing">Конкретное объявление — покупка и торг</option>
+                <select id="analysis-scope" class="analysis-select">
+                    <option value="all">Все объявления</option>
+                    <option value="listing">Одно объявление</option>
                     <option value="conversation">Переписка с продавцом</option>
                 </select>
-                <div id="listing-controls" hidden>
-                    <label for="analysis-listing">Объявление</label>
-                    <select id="analysis-listing" disabled style="width:100%;padding:12px;margin-top:8px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:10px"></select>
-                    <p id="listing-status" class="hint" role="status" style="margin-top:8px"></p>
-                    <button id="retry-listings" type="button" class="btn btn-secondary" hidden>Повторить загрузку</button>
-                    <div id="conversation-controls" hidden>
-                        <label for="seller-history">Переписка с продавцом (по желанию)</label>
-                        <textarea id="seller-history" rows="7" disabled placeholder="Я: …&#10;Продавец: …" aria-describedby="conversation-hint"></textarea>
-                        <p class="hint" id="conversation-hint">Если уже общались с продавцом, вставьте диалог и подпишите реплики. AI-чат подготовит короткое сообщение, чтобы договориться о просмотре.</p>
-                    </div>
-                    <p id="purchase-hint" class="hint">Промпт запросит рекомендации, вопросы продавцу, чек-лист просмотра, оценку цены и план торга. Ответ получите во внешнем AI-чате после вставки промпта.</p>
+                <label for="template-text">Текст шаблона</label>
+                <textarea id="template-text" rows="12" disabled aria-describedby="variable-hint template-status"></textarea>
+                <p id="variable-hint" class="hint">Добавьте переменные в те места, где нужны данные. Для каждого режима сохраняется отдельный шаблон.</p>
+                <label for="prompt-variable">Переменная</label>
+                <div class="variable-controls">
+                    <select id="prompt-variable" class="analysis-select" disabled></select>
+                    <button id="insert-variable" type="button" class="btn btn-secondary" disabled>Вставить переменную</button>
+                </div>
+                <div class="btn-group">
+                    <button id="save-template" type="button" class="btn btn-primary" disabled>Сохранить шаблон</button>
+                    <button id="retry-template" type="button" class="btn btn-secondary" hidden>Повторить загрузку шаблона</button>
+                    <p id="template-status" class="template-status" role="status"></p>
                 </div>
             </div>
-
-            <div class="btn-group" style="margin-top:0;">
-                <button class="btn btn-primary" id="build-btn" onclick="buildPrompt()">
-                    📝 Собрать промпт
-                </button>
-                <button class="btn btn-primary" id="send-btn" onclick="copyPrompt()" disabled>Скопировать промпт</button>
-                <button class="btn btn-secondary" onclick="window.open('https://chat.deepseek.com/', '_blank')">
-                    <i class="fas fa-external-link-alt"></i> Открыть DeepSeek вручную
-                </button>
-            </div>
-
-            <div class="status" id="status"></div>
         </div>
 
         <div class="upload-card glass">
             <h2>
-                <i class="fas fa-file-lines" style="color:var(--indigo)"></i> Текст промпта
+                <i class="fas fa-file-lines" style="color:var(--indigo)"></i> Готовый промпт
                 <span class="badge" id="prompt-len" style="margin-left:auto;">0 символов</span>
             </h2>
-            <textarea id="prompt-text" rows="22"
-                      placeholder="Нажмите «Собрать промпт», чтобы сформировать текст из данных базы…"
-                      oninput="updateLen()"></textarea>
+            <div id="listing-controls" hidden>
+                <label for="analysis-listing">Объявление</label>
+                <select id="analysis-listing" class="analysis-select" disabled></select>
+                <p id="listing-status" class="hint" role="status" style="margin-top:8px"></p>
+                <button id="retry-listings" type="button" class="btn btn-secondary" hidden>Повторить загрузку объявлений</button>
+                <div id="conversation-controls" hidden style="margin-top:12px">
+                    <label for="seller-history">Переписка с продавцом (по желанию)</label>
+                    <textarea id="seller-history" rows="5" disabled aria-describedby="history-hint"></textarea>
+                    <p id="history-hint" class="hint">Подставляется на место {{history}} при сборке промпта.</p>
+                </div>
+            </div>
+            <textarea id="prompt-text" rows="12" aria-label="Готовый промпт"
+                      placeholder="Здесь появится собранный промпт"></textarea>
+            <div class="btn-group">
+                <button class="btn btn-primary" id="build-btn" type="button" disabled>Собрать промпт</button>
+                <button class="btn btn-secondary" id="send-btn" type="button" disabled>Скопировать промпт</button>
+                <a class="btn btn-secondary" href="https://chat.deepseek.com/" target="_blank" rel="noopener noreferrer">
+                    <i class="fas fa-external-link-alt"></i> Открыть DeepSeek
+                </a>
+            </div>
+            <div class="status" id="status" role="status"></div>
         </div>
 
     </main>
 </div>
 
-<script src="/js/apartment-analysis.js?v=20261120-1" data-api="/api/apartments" data-id="avitoId"></script>
+<script src="/js/apartment-analysis.js?v=20261124-1" data-api="/api/apartments" data-id="avitoId"
+        th:attr="data-api=${isCian ? '/api/cian/apartments' : '/api/apartments'},data-id=${isCian ? 'cianId' : 'avitoId'}"></script>
 </body>
 </html>

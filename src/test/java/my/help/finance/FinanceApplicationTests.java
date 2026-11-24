@@ -1,5 +1,6 @@
 package my.help.finance;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +11,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -20,6 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.liquibase.enabled=false"
 })
 class FinanceApplicationTests {
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     @Autowired EntityManagerFactory entityManagerFactory;
     @Autowired JdbcTemplate jdbc;
     @Autowired my.help.finance.avito.repository.ApartmentRepository avito;
@@ -120,6 +127,8 @@ class FinanceApplicationTests {
                 String description = source.equals("cian") ? cian.findByCianId("123456").orElseThrow().getDescription()
                         : avito.findByAvitoId("123456").orElseThrow().getDescription();
                 assertThat(description).contains("Один собственник.", "Торг после просмотра.").doesNotContain("<p>");
+                savePromptTemplate(client, api, "listing", "{{apartment.url}}\n{{apartment.description}}"
+                        + (source.equals("avito") ? "\n{{apartment.registryCheck}}" : ""));
                 var prompt = client.send(HttpRequest.newBuilder(URI.create(api + "/analysis/prompt?listingId=123456")).build(), HttpResponse.BodyHandlers.ofString());
                 assertThat(prompt.statusCode()).isEqualTo(200);
                 String savedUrl = source.equals("cian") ? cian.findByCianId("123456").orElseThrow().getUrl()
@@ -150,7 +159,11 @@ class FinanceApplicationTests {
                         .build(), HttpResponse.BodyHandlers.ofString());
                 assertThat(empty.statusCode()).isEqualTo(400);
             }
-        } finally { avito.deleteAll(); cian.deleteAll(); }
+        } finally {
+            avito.deleteAll();
+            cian.deleteAll();
+            jdbc.update("delete from apartment_prompt_templates");
+        }
     }
 
     @Test
@@ -169,15 +182,20 @@ class FinanceApplicationTests {
     void apartmentPagesAndApisKeepSourcesSeparate() throws Exception {
         var client = HttpClient.newHttpClient();
         String base = "http://localhost:" + port;
-        for (String page : new String[]{"apartments", "avito", "cian", "cian/analysis"}) {
+        for (String page : new String[]{"apartments", "avito", "cian", "analysis", "cian/analysis"}) {
             var response = client.send(HttpRequest.newBuilder(URI.create(base + "/page/" + page)).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(response.statusCode()).isEqualTo(200);
             if (page.equals("apartments")) assertThat(response.body()).contains("/page/avito", "/page/cian");
             if (page.equals("cian")) assertThat(response.body()).contains("/api/cian/apartments").doesNotContain("/api/apartments");
+            if (page.endsWith("analysis")) {
+                String api = page.equals("cian/analysis") ? "/api/cian/apartments" : "/api/apartments";
+                assertThat(response.body()).contains("data-api=\"" + api + "\"", "id=\"template-text\"", "id=\"save-template\"");
+            }
         }
         var first = new my.help.finance.avito.entity.Apartment();
         first.setAvitoId("same-id");
         first.setTitle("Avito only");
+        first.setPrice(7000000L);
         avito.save(first);
         var second = new my.help.finance.cian.entity.CianApartment();
         second.setCianId("same-id");
@@ -187,9 +205,14 @@ class FinanceApplicationTests {
         try {
             var response = client.send(HttpRequest.newBuilder(URI.create(base + "/api/cian/apartments")).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(response.body()).contains("Cian only").doesNotContain("Avito only");
+            savePromptTemplate(client, base + "/api/cian/apartments", "all", "{{apartmentsCount}}\n{{apartments}}");
             var prompt = client.send(HttpRequest.newBuilder(URI.create(base + "/api/cian/apartments/analysis/prompt")).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(prompt.statusCode()).isEqualTo(200);
-            assertThat(prompt.body()).contains("8000000");
+            String[] market = JSON.readTree(prompt.body()).path("prompt").asText().split("\n", 2);
+            assertThat(market[0]).isEqualTo("1");
+            var apartments = JSON.readTree(market[1]);
+            assertThat(apartments.size()).isOne();
+            assertThat(apartments.get(0).path("price").asLong()).isEqualTo(8_000_000L);
             var delete = client.send(HttpRequest.newBuilder(URI.create(base + "/api/cian/apartments")).DELETE().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(delete.statusCode()).isEqualTo(204);
             assertThat(cian.count()).isZero();
@@ -197,8 +220,277 @@ class FinanceApplicationTests {
         } finally {
             avito.deleteAll();
             cian.deleteAll();
+            jdbc.update("delete from apartment_prompt_templates");
         }
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"questions, apartment_questions", "criteria, apartment_purchase_criteria"})
+    void apartmentListDescriptionsCanBeSavedEditedAndCleared(String list, String table) throws Exception {
+        var client = HttpClient.newHttpClient();
+        var body = HttpResponse.BodyHandlers.ofString();
+        String api = apartmentApi("avito") + "/" + list;
+        String description = "Уточнить на просмотре.\nСверить с документами.";
+        try {
+            var created = client.send(jsonRequest(api, "POST",
+                    Map.of("text", "Состояние дома", "description", "  " + description + "\n")), body);
+            assertThat(created.statusCode()).isEqualTo(201);
+            var item = JSON.readTree(created.body());
+            assertThat(item.path("description").asText()).isEqualTo(description);
+            String itemUrl = api + "/" + item.path("id").asLong();
+
+            var editedText = client.send(jsonRequest(itemUrl, "PUT", Map.of("text", "Год постройки")), body);
+            assertThat(editedText.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(editedText.body()).path("description").asText()).isEqualTo(description);
+
+            var editedDescription = client.send(jsonRequest(itemUrl, "PUT", Map.of("description", "Проверить техпаспорт")), body);
+            assertThat(editedDescription.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(editedDescription.body()).path("text").asText()).isEqualTo("Год постройки");
+
+            var invalid = client.send(jsonRequest(itemUrl, "PUT", Map.of("description", "x".repeat(10_001))), body);
+            assertThat(invalid.statusCode()).isEqualTo(400);
+            var load = HttpRequest.newBuilder(URI.create(api)).build();
+            var saved = JSON.readTree(client.send(load, body).body()).get(0);
+            assertThat(saved.path("description").asText()).isEqualTo("Проверить техпаспорт");
+
+            var cleared = client.send(jsonRequest(itemUrl, "PUT", Map.of("description", "")), body);
+            assertThat(cleared.statusCode()).isEqualTo(200);
+            var reloaded = JSON.readTree(client.send(load, body).body()).get(0);
+            assertThat(reloaded.path("description").isNull()).isTrue();
+            assertThat(reloaded.path("text").asText()).isEqualTo("Год постройки");
+        } finally {
+            jdbc.update("delete from " + table);
+        }
+    }
+
+    @Test
+    void apartmentQuestionsPersistWithoutCompletionStatus() throws Exception {
+        var client = HttpClient.newHttpClient();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        var responseBody = HttpResponse.BodyHandlers.ofString();
+        var list = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/apartments/questions")).build();
+        var initial = client.send(list, responseBody);
+        assertThat(initial.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(initial.body()).size()).isZero();
+
+        try {
+            var created = client.send(HttpRequest.newBuilder(list.uri())
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"text\":\"  Сколько собственников?  \"}"))
+                    .build(), responseBody);
+            assertThat(created.statusCode()).isEqualTo(201);
+            var question = json.readTree(created.body());
+            assertThat(question.path("text").asText()).isEqualTo("Сколько собственников?");
+            assertThat(question.path("description").isNull()).isTrue();
+            assertThat(question.has("completed")).isFalse();
+            String questionUrl = list.uri() + "/" + question.get("id").asLong();
+
+            var described = client.send(jsonRequest(questionUrl, "PUT", Map.of("description", "Проверить выписку")), responseBody);
+            assertThat(described.statusCode()).isEqualTo(200);
+            var updated = json.readTree(described.body());
+            assertThat(updated.path("text").asText()).isEqualTo("Сколько собственников?");
+            assertThat(updated.has("completed")).isFalse();
+
+            var obsolete = client.send(jsonRequest(questionUrl, "PUT", Map.of("completed", true)), responseBody);
+            assertThat(obsolete.statusCode()).isEqualTo(400);
+
+            var edited = client.send(jsonRequest(questionUrl, "PUT", Map.of("text", "Кто собственники?")), responseBody);
+            assertThat(edited.statusCode()).isEqualTo(200);
+            var saved = json.readTree(client.send(list, responseBody).body());
+            assertThat(saved.size()).isOne();
+            assertThat(saved.get(0).path("text").asText()).isEqualTo("Кто собственники?");
+            assertThat(saved.get(0).path("description").asText()).isEqualTo("Проверить выписку");
+            assertThat(saved.get(0).has("completed")).isFalse();
+
+            var deleted = client.send(HttpRequest.newBuilder(URI.create(questionUrl)).DELETE().build(), responseBody);
+            assertThat(deleted.statusCode()).isEqualTo(204);
+            assertThat(json.readTree(client.send(list, responseBody).body()).size()).isZero();
+        } finally {
+            jdbc.update("delete from apartment_questions");
+        }
+    }
+
+    @Test
+    void apartmentCriteriaPersistIndependentlyOfQuestions() throws Exception {
+        var client = HttpClient.newHttpClient();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        var responseBody = HttpResponse.BodyHandlers.ofString();
+        String base = "http://localhost:" + port + "/api/apartments";
+        var list = HttpRequest.newBuilder(URI.create(base + "/criteria")).build();
+        var questions = HttpRequest.newBuilder(URI.create(base + "/questions")).build();
+        var initialQuestions = client.send(questions, responseBody);
+        assertThat(initialQuestions.statusCode()).isEqualTo(200);
+        var initial = client.send(list, responseBody);
+        assertThat(initial.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(initial.body()).size()).isZero();
+
+        try {
+            var created = client.send(HttpRequest.newBuilder(list.uri())
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"text\":\"  Площадь от 55 м²  \"}"))
+                    .build(), responseBody);
+            assertThat(created.statusCode()).isEqualTo(201);
+            var criterion = json.readTree(created.body());
+            assertThat(criterion.path("text").asText()).isEqualTo("Площадь от 55 м²");
+            assertThat(criterion.path("description").isNull()).isTrue();
+            var criterionUri = URI.create(list.uri() + "/" + criterion.get("id").asLong());
+
+            var edited = client.send(HttpRequest.newBuilder(criterionUri)
+                    .header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString("{\"text\":\"Площадь от 60 м²\"}"))
+                    .build(), responseBody);
+            assertThat(edited.statusCode()).isEqualTo(200);
+
+            var invalid = client.send(HttpRequest.newBuilder(criterionUri)
+                    .header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString("{\"text\":\"   \"}"))
+                    .build(), responseBody);
+            assertThat(invalid.statusCode()).isEqualTo(400);
+
+            var saved = client.send(list, responseBody);
+            assertThat(saved.statusCode()).isEqualTo(200);
+            var criteria = json.readTree(saved.body());
+            assertThat(criteria.size()).isOne();
+            assertThat(criteria.get(0).path("id").asLong()).isEqualTo(criterion.path("id").asLong());
+            assertThat(criteria.get(0).path("text").asText()).isEqualTo("Площадь от 60 м²");
+            assertThat(json.readTree(client.send(questions, responseBody).body()))
+                    .isEqualTo(json.readTree(initialQuestions.body()));
+
+            var deleted = client.send(HttpRequest.newBuilder(criterionUri).DELETE().build(), responseBody);
+            assertThat(deleted.statusCode()).isEqualTo(204);
+            assertThat(json.readTree(client.send(list, responseBody).body()).size()).isZero();
+        } finally {
+            jdbc.update("delete from apartment_purchase_criteria");
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"questions, apartment_questions", "criteria, apartment_purchase_criteria"})
+    void apartmentListOrderPersistsAndNewItemsAppend(String list, String table) throws Exception {
+        var client = HttpClient.newHttpClient();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        var responseBody = HttpResponse.BodyHandlers.ofString();
+        var api = URI.create("http://localhost:" + port + "/api/apartments/" + list);
+        var orderApi = URI.create(api + "/order");
+        var ids = new ArrayList<Long>();
+        try {
+            for (int number = 1; number <= 3; number++) {
+                var created = client.send(HttpRequest.newBuilder(api)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"text\":\"Пункт " + number + "\"}"))
+                        .build(), responseBody);
+                assertThat(created.statusCode()).isEqualTo(201);
+                ids.add(json.readTree(created.body()).path("id").asLong());
+            }
+            assertThat(apartmentItemOrder(client, api)).containsExactlyElementsOf(ids);
+
+            var reordered = List.of(ids.get(2), ids.get(0), ids.get(1));
+            var putOrder = HttpRequest.newBuilder(orderApi)
+                    .header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString("{\"ids\":" + json.writeValueAsString(reordered) + "}"))
+                    .build();
+            assertThat(client.send(putOrder, responseBody).statusCode()).isEqualTo(204);
+            assertThat(apartmentItemOrder(client, api)).containsExactlyElementsOf(reordered);
+
+            var appended = client.send(HttpRequest.newBuilder(api)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"text\":\"Новый пункт\"}"))
+                    .build(), responseBody);
+            assertThat(appended.statusCode()).isEqualTo(201);
+            long appendedId = json.readTree(appended.body()).path("id").asLong();
+            assertThat(client.send(putOrder, responseBody).statusCode()).isEqualTo(409);
+
+            for (String invalidIds : List.of("null", "[null]", "[1.5]", "[" + appendedId + "," + appendedId + "]")) {
+                var invalidOrder = HttpRequest.newBuilder(orderApi)
+                        .header("Content-Type", "application/json")
+                        .PUT(HttpRequest.BodyPublishers.ofString("{\"ids\":" + invalidIds + "}"))
+                        .build();
+                assertThat(client.send(invalidOrder, responseBody).statusCode()).isEqualTo(400);
+            }
+            assertThat(apartmentItemOrder(client, api)).containsExactly(ids.get(2), ids.get(0), ids.get(1), appendedId);
+        } finally {
+            jdbc.update("delete from " + table);
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"questions, criteria, apartment_questions", "criteria, questions, apartment_purchase_criteria"})
+    void apartmentListPromptsUseSavedTextAndCurrentListOrder(String list, String otherList, String table) throws Exception {
+        var client = HttpClient.newHttpClient();
+        var body = HttpResponse.BodyHandlers.ofString();
+        String apartments = apartmentApi("avito");
+        String api = apartments + "/" + list;
+        String templateUrl = api + "/prompt-template";
+        var build = HttpRequest.newBuilder(URI.create(api + "/prompt"))
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build();
+
+        try {
+            var initial = client.send(HttpRequest.newBuilder(URI.create(templateUrl)).build(), body);
+            assertThat(initial.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(initial.body()).path("text").asText()).isEmpty();
+            assertThat(client.send(build, body).statusCode()).isEqualTo(400);
+
+            String prefix = "  Мой список\n";
+            String template = prefix + "{{" + list + "}}";
+            var saved = client.send(jsonRequest(templateUrl, "PUT", Map.of("text", template)), body);
+            assertThat(saved.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(saved.body()).path("text").asText()).isEqualTo(template);
+            var other = client.send(HttpRequest.newBuilder(URI.create(apartments + "/" + otherList + "/prompt-template")).build(), body);
+            assertThat(other.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(other.body()).path("text").asText()).isEmpty();
+            var rejected = client.send(jsonRequest(templateUrl, "PUT", Map.of("text", "{{" + otherList + "}}")), body);
+            assertThat(rejected.statusCode()).isEqualTo(400);
+
+            var empty = client.send(build, body);
+            assertThat(empty.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(empty.body()).path("prompt").asText()).isEqualTo(prefix + "[]");
+
+            String firstText = "Пункт с {{" + list + "}}, $1 и \\";
+            String firstDescription = "Уточнить при просмотре.\nСохранить {{" + list + "}}, $2 и \\ буквально.";
+            var first = client.send(jsonRequest(api, "POST", Map.of("text", firstText, "description", firstDescription)), body);
+            var second = client.send(jsonRequest(api, "POST", Map.of("text", "Другой пункт")), body);
+            assertThat(first.statusCode()).isEqualTo(201);
+            assertThat(second.statusCode()).isEqualTo(201);
+            long firstId = JSON.readTree(first.body()).path("id").asLong();
+            long secondId = JSON.readTree(second.body()).path("id").asLong();
+            var reorder = client.send(jsonRequest(api + "/order", "PUT", Map.of("ids", List.of(secondId, firstId))), body);
+            assertThat(reorder.statusCode()).isEqualTo(204);
+            var rendered = client.send(build, body);
+            assertThat(rendered.statusCode()).isEqualTo(200);
+            var response = JSON.readTree(rendered.body());
+            String prompt = response.path("prompt").asText();
+            assertThat(prompt).startsWith(prefix);
+            assertThat(response.path("length").asInt()).isEqualTo(prompt.length());
+            var items = JSON.readTree(prompt.substring(prefix.length()));
+            assertThat(items).extracting(item -> item.path("text").asText()).containsExactly("Другой пункт", firstText);
+            assertThat(items.get(0).has("description")).isFalse();
+            assertThat(items.get(1).path("description").asText()).isEqualTo(firstDescription);
+            assertThat(items).allSatisfy(item -> assertThat(item.has("completed")).isFalse());
+
+            var cleared = client.send(jsonRequest(api + "/" + firstId, "PUT", Map.of("description", "")), body);
+            assertThat(cleared.statusCode()).isEqualTo(200);
+            var renderedAfterClear = client.send(build, body);
+            assertThat(renderedAfterClear.statusCode()).isEqualTo(200);
+            String promptAfterClear = JSON.readTree(renderedAfterClear.body()).path("prompt").asText();
+            var itemsAfterClear = JSON.readTree(promptAfterClear.substring(prefix.length()));
+            assertThat(itemsAfterClear.get(1).has("description")).isFalse();
+            assertThat(jdbc.queryForObject("select template_text from apartment_prompt_templates", String.class)).isEqualTo(template);
+        } finally {
+            jdbc.update("delete from " + table);
+            jdbc.update("delete from apartment_prompt_templates");
+        }
+    }
+
+    private List<Long> apartmentItemOrder(HttpClient client, URI api) throws Exception {
+        var response = client.send(HttpRequest.newBuilder(api).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        var ids = new ArrayList<Long>();
+        new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body())
+                .forEach(item -> ids.add(item.path("id").asLong()));
+        return ids;
+    }
+
     @Test
     void navigationUsesConfiguredAddresses() throws Exception {
         var client = HttpClient.newHttpClient();
@@ -273,18 +565,154 @@ class FinanceApplicationTests {
         c.setRooms(2); c.setTotalArea(50.0);
         cian.save(c);
         try {
+            String[] ids = {"wider-match", "closest-match", "wrong-rooms", "wrong-area", "missing-price"};
+            for (int i = 0; i < ids.length; i++) {
+                int rooms = i == 2 ? 3 : 2;
+                double area = i == 3 ? 100.0 : i == 0 ? 55.0 : 49.0;
+                Long price = i == 4 ? null : 8_000_000L;
+                avito.save(my.help.finance.avito.entity.Apartment.builder()
+                        .avitoId(ids[i]).rooms(rooms).totalArea(area).price(price).build());
+                cian.save(my.help.finance.cian.entity.CianApartment.builder()
+                        .cianId(ids[i]).rooms(rooms).totalArea(area).price(price).build());
+            }
             var client = HttpClient.newHttpClient();
-            String api = "http://localhost:" + port + "/api/" + (source.equals("cian") ? "cian/" : "") + "apartments/analysis/prompt";
-            var response = client.send(HttpRequest.newBuilder(URI.create(api + "?listingId=purchase-target")).build(), HttpResponse.BodyHandlers.ofString());
+            String api = apartmentApi(source);
+            savePromptTemplate(client, api, "listing", "{{apartment.title}}\nЦена: {{apartment.price}}\n{{comparables}}");
+            String promptUrl = api + "/analysis/prompt";
+            var response = client.send(HttpRequest.newBuilder(URI.create(promptUrl + "?listingId=purchase-target")).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(response.statusCode()).isEqualTo(200);
-            String prompt = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body()).get("prompt").asText();
-            assertThat(prompt).contains(source.equals("cian") ? "Cian selected apartment" : "Avito selected apartment")
-                    .doesNotContain(source.equals("cian") ? "Avito selected apartment" : "Cian selected apartment")
-                    .contains("Вопросы продавцу", "Чек-лист просмотра", "Рекомендуемая цена", "Торг:", "Цена: неизвестно", "Кандидатов нет");
-            var missing = client.send(HttpRequest.newBuilder(URI.create(api + "?listingId=does-not-exist")).build(), HttpResponse.BodyHandlers.ofString());
+            String[] sections = JSON.readTree(response.body()).path("prompt").asText().split("\n", 3);
+            assertThat(sections[0]).isEqualTo(source.equals("cian") ? "Cian selected apartment" : "Avito selected apartment");
+            assertThat(sections[1]).isEqualTo("Цена: ");
+            assertThat(JSON.readTree(sections[2])).extracting(item -> item.path("id").asText())
+                    .containsExactly("closest-match", "wider-match");
+            var missing = client.send(HttpRequest.newBuilder(URI.create(promptUrl + "?listingId=does-not-exist")).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(missing.statusCode()).isEqualTo(404);
         } finally {
-            avito.deleteAll(); cian.deleteAll();
+            avito.deleteAll();
+            cian.deleteAll();
+            jdbc.update("delete from apartment_prompt_templates");
         }
+    }
+
+    @Test
+    void promptTemplatesStartEmptyAndSaveIndependentlyBySourceAndMode() throws Exception {
+        var client = HttpClient.newHttpClient();
+        var body = HttpResponse.BodyHandlers.ofString();
+        String avitoApi = apartmentApi("avito");
+        String cianApi = apartmentApi("cian");
+        String templateUrl = avitoApi + "/analysis/templates/all";
+        String promptUrl = avitoApi + "/analysis/prompt";
+        try {
+            var empty = client.send(HttpRequest.newBuilder(URI.create(templateUrl)).build(), body);
+            assertThat(empty.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(empty.body()).path("text").asText()).isEmpty();
+            assertThat(client.send(HttpRequest.newBuilder(URI.create(promptUrl)).build(), body).statusCode()).isEqualTo(400);
+
+            String custom = "  Сравни предложения.\n{{source}}: {{apartmentsCount}}\n{{apartments}}\n";
+            savePromptTemplate(client, avitoApi, "all", custom);
+            assertThat(jdbc.queryForObject("select template_text from apartment_prompt_templates", String.class)).isEqualTo(custom);
+            var reloaded = client.send(HttpRequest.newBuilder(URI.create(templateUrl)).build(), body);
+            assertThat(JSON.readTree(reloaded.body()).path("text").asText()).isEqualTo(custom);
+            var rendered = client.send(HttpRequest.newBuilder(URI.create(promptUrl)).build(), body);
+            assertThat(rendered.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(rendered.body()).path("prompt").asText()).isEqualTo("  Сравни предложения.\nАвито: 0\n[]\n");
+
+            for (String url : List.of(avitoApi + "/analysis/templates/conversation", cianApi + "/analysis/templates/all")) {
+                var other = client.send(HttpRequest.newBuilder(URI.create(url)).build(), body);
+                assertThat(other.statusCode()).isEqualTo(200);
+                assertThat(JSON.readTree(other.body()).path("text").asText()).isEmpty();
+            }
+            for (String invalid : List.of(" ", "{{unknown}}", "{{history}}")) {
+                assertThat(client.send(jsonRequest(templateUrl, "PUT", Map.of("text", invalid)), body).statusCode()).isEqualTo(400);
+            }
+            assertThat(client.send(HttpRequest.newBuilder(URI.create(avitoApi + "/analysis/templates/unknown")).build(), body).statusCode())
+                    .isEqualTo(400);
+            assertThat(jdbc.queryForObject("select template_text from apartment_prompt_templates", String.class)).isEqualTo(custom);
+
+            String literal = "  Только мой текст\n";
+            savePromptTemplate(client, avitoApi, "all", literal);
+            var updated = client.send(jsonRequest(promptUrl, "POST", Map.of("mode", "all")), body);
+            assertThat(updated.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(updated.body()).path("prompt").asText()).isEqualTo(literal);
+            assertThat(jdbc.queryForObject("select template_text from apartment_prompt_templates", String.class)).isEqualTo(literal);
+        } finally {
+            jdbc.update("delete from apartment_prompt_templates");
+        }
+    }
+
+    @Test
+    void concurrentFirstSavesKeepOneTemplate() throws Exception {
+        var client = HttpClient.newHttpClient();
+        String url = apartmentApi("avito") + "/analysis/templates/all";
+        List<String> drafts = List.of("Первый текст", "Второй текст", "Третий текст", "Четвёртый текст");
+        List<CompletableFuture<HttpResponse<String>>> requests = new ArrayList<>();
+        try {
+            for (String draft : drafts) {
+                requests.add(client.sendAsync(jsonRequest(url, "PUT", Map.of("text", draft)), HttpResponse.BodyHandlers.ofString()));
+            }
+            CompletableFuture.allOf(requests.toArray(CompletableFuture<?>[]::new)).join();
+            for (var request : requests) {
+                assertThat(request.join().statusCode()).isEqualTo(200);
+            }
+            assertThat(jdbc.queryForObject("select template_text from apartment_prompt_templates", String.class)).isIn(drafts);
+        } finally {
+            jdbc.update("delete from apartment_prompt_templates");
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"avito", "cian"})
+    void conversationPromptUsesLatestListingDataAndInsertsValuesLiterally(String source) throws Exception {
+        String description = "Описание\n{{source}} $1 \\ подъезд";
+        var a = avito.save(my.help.finance.avito.entity.Apartment.builder()
+                .avitoId("conversation").title("Авито").description(description).build());
+        var c = cian.save(my.help.finance.cian.entity.CianApartment.builder()
+                .cianId("conversation").title("Циан").description(description).build());
+        try {
+            var client = HttpClient.newHttpClient();
+            String api = apartmentApi(source);
+            String template = "Мой текст\n{{apartment.title}}\n{{apartment.description}}\n{{history}}\n{{apartment.title}}";
+            savePromptTemplate(client, api, "conversation", template);
+            String title = source.equals("cian") ? "Обновлено на Циан" : "Обновлено на Авито";
+            if (source.equals("cian")) {
+                c.setTitle(title);
+                cian.save(c);
+            } else {
+                a.setTitle(title);
+                avito.save(a);
+            }
+
+            String history = "Продавец: {{source}} $2 \\  ";
+            var result = client.send(jsonRequest(api + "/analysis/prompt", "POST", Map.of(
+                    "mode", "conversation", "listingId", "conversation", "history", history)), HttpResponse.BodyHandlers.ofString());
+            assertThat(result.statusCode()).isEqualTo(200);
+            var response = JSON.readTree(result.body());
+            String expected = String.join("\n", "Мой текст", title, description, history, title);
+            assertThat(response.path("prompt").asText()).isEqualTo(expected);
+            assertThat(response.path("length").asInt()).isEqualTo(expected.length());
+            assertThat(jdbc.queryForObject("select template_text from apartment_prompt_templates", String.class)).isEqualTo(template);
+        } finally {
+            avito.deleteById(a.getId());
+            cian.deleteById(c.getId());
+            jdbc.update("delete from apartment_prompt_templates");
+        }
+    }
+
+    private String apartmentApi(String source) {
+        return "http://localhost:" + port + "/api/" + (source.equals("cian") ? "cian/" : "") + "apartments";
+    }
+
+    private static void savePromptTemplate(HttpClient client, String api, String mode, String text) throws Exception {
+        var saved = client.send(jsonRequest(api + "/analysis/templates/" + mode, "PUT", Map.of("text", text)),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(saved.statusCode()).isEqualTo(200);
+        assertThat(JSON.readTree(saved.body()).path("text").asText()).isEqualTo(text);
+    }
+
+    private static HttpRequest jsonRequest(String url, String method, Map<String, ?> fields) throws Exception {
+        return HttpRequest.newBuilder(URI.create(url)).header("Content-Type", "application/json")
+                .method(method, HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(fields)))
+                .build();
     }
 }
