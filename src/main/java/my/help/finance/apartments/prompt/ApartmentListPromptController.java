@@ -47,7 +47,7 @@ public class ApartmentListPromptController {
     private String listData(String list) {
         List<?> entries = switch (list) {
             case "questions" -> questions.findAllInDisplayOrder().stream()
-                    .map(question -> new QuestionEntry(question.getText(), question.isCompleted(), question.getDescription()))
+                    .map(question -> new QuestionEntry(question.getText(), question.getDescription()))
                     .toList();
             case "criteria" -> criteria.findAllInDisplayOrder().stream()
                     .map(criterion -> new CriterionEntry(criterion.getText(), criterion.getDescription()))
@@ -61,8 +61,7 @@ public class ApartmentListPromptController {
         return "LIST_" + list;
     }
 
-    private record QuestionEntry(String text, boolean completed,
-                                 @JsonInclude(JsonInclude.Include.NON_EMPTY) String description) {}
+    private record QuestionEntry(String text, @JsonInclude(JsonInclude.Include.NON_EMPTY) String description) {}
 
     private record CriterionEntry(String text, @JsonInclude(JsonInclude.Include.NON_EMPTY) String description) {}
 }

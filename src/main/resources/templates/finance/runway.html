@@ -71,7 +71,7 @@
         .nav-icon { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(145deg, var(--indigo), #4F46E5); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1rem; box-shadow: 0 0 0 1px rgba(99,102,241,0.4), 0 8px 24px rgba(99,102,241,0.35); }
         .nav-title { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
         .nav-sub { font-size: 0.72rem; color: var(--text-2); font-weight: 400; margin-top: 1px; letter-spacing: 0.02em; }
-        .nav-actions { display: flex; align-items: center; gap: 10px; }
+        .nav-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
         .btn-ghost { background: var(--surface); border: 1px solid var(--border); color: var(--text-2); padding: 9px 18px; border-radius: var(--radius-sm); font-family: var(--font-ui); font-size: 0.82rem; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; transition: all 0.2s; letter-spacing: 0.01em; }
         .btn-ghost:hover { background: var(--surface-hover); border-color: var(--border-lit); color: var(--text); }
 
@@ -97,6 +97,15 @@
         .field-label { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.78rem; font-weight: 500; color: var(--text-2); margin-bottom: 9px; }
         .field-label .fl-hint { font-size: 0.68rem; color: var(--text-3); font-weight: 400; }
         .field-value { font-family: var(--font-num); font-weight: 600; color: var(--text); font-size: 0.86rem; }
+        .source-caption { color: var(--text-2); font-size: 0.75rem; line-height: 1.5; }
+        .source-caption a { color: #A5B4FC; text-underline-offset: 3px; }
+        .inflation-forecast { display: grid; gap: 6px; margin-top: 10px; }
+        .inflation-forecast[hidden] { display: none; }
+        .inflation-rates { display: grid; gap: 5px; font-size: 0.75rem; color: var(--text-2); }
+        .inflation-rates div { display: flex; justify-content: space-between; gap: 8px; }
+        .inflation-rates dd { color: var(--text); font-family: var(--font-num); }
+        .forecast-notice { color: var(--amber); margin-top: 8px; }
+        .forecast-retry[hidden] { display: none; }
 
         input[type="number"] {
             width: 100%; padding: 11px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);
@@ -131,6 +140,7 @@
         .num-stepper-btn.plus { border-left: 1px solid var(--border); }
         .num-stepper-btn:hover { background: var(--indigo-soft); color: var(--indigo); }
         .num-stepper-btn:active { background: var(--indigo); color: #fff; }
+        .num-stepper-btn:disabled { background: transparent; color: var(--text-3); cursor: default; }
 
         input[type="range"] {
             width: 100%; height: 5px; border-radius: 999px; background: var(--border);
@@ -202,7 +212,6 @@
             font-size: 0.76rem; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap;
         }
         .status-chip i { font-size: 0.7rem; }
-        .status-eternal { background: var(--emerald-soft); color: var(--emerald); border: 1px solid rgba(16,185,129,0.3); }
         .status-safe    { background: var(--emerald-soft); color: var(--emerald); border: 1px solid rgba(16,185,129,0.3); }
         .status-warn    { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
         .status-danger  { background: var(--rose-soft); color: var(--rose); border: 1px solid rgba(244,63,94,0.3); }
@@ -275,6 +284,7 @@
             </div>
         </div>
         <div class="nav-actions">
+            <a href="/page/asset-sandbox" class="btn-ghost"><i class="fas fa-layer-group" aria-hidden="true"></i> Песочница активов</a>
             <button onclick="window.location.href='/page/finance'" class="btn-ghost">
                 <i class="fas fa-arrow-left"></i> К финансам
             </button>
@@ -285,7 +295,7 @@
     <div class="page-head glass">
         <div class="page-eyebrow"><i class="fas fa-hourglass-half"></i> Симулятор запаса прочности</div>
         <div class="page-title">На сколько хватит денег?</div>
-        <div class="page-desc">Берём ваш текущий капитал, считаем проценты на остаток, добавляем ежемесячную зарплату и рост трат из-за инфляции — и смотрим, сколько лет вы продержитесь.</div>
+        <div class="page-desc">Прогноз учитывает капитал, ставки по вашим счетам, расходы, зарплату и прогноз инфляции.</div>
     </div>
 
     <div class="runway-grid">
@@ -332,13 +342,18 @@
             </div>
 
             <div class="field">
-                <div class="field-label">Доходность вклада/счёта <span class="field-value" id="rateLabel">0% годовых</span></div>
-                <input type="range" id="rateSlider" min="0" max="30" step="0.1" value="14">
+                <div class="field-label">Доходность капитала <span class="field-value" id="rateLabel">—</span></div>
+                <p class="source-caption">Средневзвешенная ставка по остаткам из <a href="/page/finance">«Финансов»</a>.</p>
             </div>
 
             <div class="field">
-                <div class="field-label">Инфляция <span class="field-value" id="inflationLabel">0% в год</span></div>
-                <input type="range" id="inflationSlider" min="0" max="25" step="0.1" value="8">
+                <div class="field-label">Инфляция за 12 месяцев <span class="field-value" id="inflationLabel">—</span></div>
+                <p class="source-caption"><a href="https://www.cbr.ru/hd_base/infl/" target="_blank" rel="noopener">Росстат и Банк России</a> <span id="inflationPeriod"></span></p>
+                <div class="inflation-forecast" id="inflationForecast" hidden>
+                    <p class="source-caption"><a id="inflationForecastSource" href="https://www.cbr.ru/dkp/mp_dec/decision_key_rate/" target="_blank" rel="noopener">Прогноз Банка России</a> <span id="inflationForecastDate"></span></p>
+                    <dl class="inflation-rates" id="inflationRates"></dl>
+                </div>
+                <p class="source-caption forecast-notice" id="inflationNotice" role="status" hidden></p>
             </div>
 
             <div class="field">
@@ -360,32 +375,35 @@
                     <div class="status-chip" id="statusChip"><i class="fas fa-circle-notch fa-spin"></i> <span>—</span></div>
                 </div>
 
-                <div class="runway-meter">
-                    <div class="runway-meter-track"><div class="runway-meter-fill" id="runwayFill" style="width:0%"></div></div>
-                    <div class="runway-meter-labels"><span>сегодня</span><span id="runwayMeterRight">горизонт 50 лет</span></div>
-                </div>
+                <div id="forecastDetails" hidden>
+                    <div class="runway-meter">
+                        <div class="runway-meter-track"><div class="runway-meter-fill" id="runwayFill" style="width:0%"></div></div>
+                        <div class="runway-meter-labels"><span>сегодня</span><span id="runwayMeterRight">горизонт 50 лет</span></div>
+                    </div>
 
-                <div class="stat-tiles">
-                    <div class="stat-tile">
-                        <div class="stat-tile-label">Хватит на</div>
-                        <div class="stat-tile-value" id="tileDuration">—</div>
-                    </div>
-                    <div class="stat-tile">
-                        <div class="stat-tile-label">Расходы / доход в 1-й год</div>
-                        <div class="stat-tile-value" id="tileFirstYearSpend">—</div>
-                    </div>
-                    <div class="stat-tile">
-                        <div class="stat-tile-label">Доход с процентов / мес сейчас</div>
-                        <div class="stat-tile-value accent-emerald" id="tileMonthlyYield">—</div>
-                    </div>
-                    <div class="stat-tile">
-                        <div class="stat-tile-label">Безубыточная ставка</div>
-                        <div class="stat-tile-value" id="tileBreakEvenRate">—</div>
+                    <div class="stat-tiles">
+                        <div class="stat-tile">
+                            <div class="stat-tile-label">Хватит на</div>
+                            <div class="stat-tile-value" id="tileDuration">—</div>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-tile-label">Расходы / доход в 1-й год</div>
+                            <div class="stat-tile-value" id="tileFirstYearSpend">—</div>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-tile-label">Проценты за первый месяц</div>
+                            <div class="stat-tile-value accent-emerald" id="tileMonthlyYield">—</div>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-tile-label">Безубыточная ставка</div>
+                            <div class="stat-tile-value" id="tileBreakEvenRate">—</div>
+                        </div>
                     </div>
                 </div>
+                <button type="button" class="btn-ghost forecast-retry" id="retryForecastBtn" hidden>Повторить загрузку данных</button>
             </div>
 
-            <div class="chart-card glass">
+            <div class="chart-card glass" id="forecastChartCard" hidden>
                 <div class="chart-header">
                     <div class="chart-title"><span class="ct-icon"><i class="fas fa-chart-area"></i></span>Баланс по годам</div>
                     <div class="legend-row">
@@ -399,18 +417,24 @@
 
                 <div class="footnote">
                     <i class="fas fa-circle-info"></i>
-                    Расчёт — приближённый сценарий, а не финансовый прогноз. Раз в год траты и зарплата пересчитываются на размер инфляции, проценты на остаток капитализируются ежемесячно. Курс, ставки и реальные расходы могут отличаться.
+                    Для ручной суммы используются те же доли остатков по счетам. Проценты прибавляются к остатку ежемесячно. Ставки накопительных счетов считаются постоянными, по вкладам проценты начисляются до окончания срока.
+                    До конца текущего года используется фактическая инфляция, затем прогноз по календарным годам и долгосрочный ориентир Банка России. Траты и зарплата индексируются каждые 12 месяцев.
                 </div>
             </div>
         </div>
     </div>
 </div>
 
+<script src="/js/runway-forecast.js"></script>
 <script>
     const API_BASE = '/api/finance';
     const MONTHS_HORIZON = 600; // 50 лет — потолок симуляции
 
-    let accountsTotal = 0;
+    const today = new Date();
+    const rateFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+    let portfolio = null;
+    let inflationData = null;
+    let loadingForecastData = true;
     let capitalSource = 'accounts';
     let events = []; // { id, label, amount, month }
     let eventIdSeq = 1;
@@ -430,44 +454,109 @@
         return String(str).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
     }
 
-    /* ── Fetch current capital from accounts ────────────────────────── */
-    async function fetchAccountsTotal() {
-        try {
-            let res = await fetch(`${API_BASE}/summary`);
-            if (!res.ok) throw new Error();
-            let summary = await res.json();
-            accountsTotal = parseFloat(summary.totalAmount) || 0;
-        } catch (e) {
-            accountsTotal = 0;
+    function formatRate(rate) {
+        return rateFormat.format(rate) + ' %';
+    }
+
+    function hasInflationData() {
+        return Boolean(inflationData?.actual || inflationData?.forecast);
+    }
+
+    async function fetchForecastInput(path) {
+        const response = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+    }
+
+    async function loadForecastData() {
+        loadingForecastData = true;
+        renderForecastInputs();
+        runSimulation();
+
+        const [accounts, inflation] = await Promise.allSettled([
+            fetchForecastInput(`${API_BASE}/accounts`).then(accounts => {
+                if (!Array.isArray(accounts)) throw new Error('Unexpected account data');
+                return runwayForecast.buildPortfolio(accounts, today);
+            }),
+            fetchForecastInput('/api/runway/inflation')
+        ]);
+
+        if (accounts.status === 'fulfilled') portfolio = accounts.value;
+        if (inflation.status === 'fulfilled') inflationData = inflation.value;
+        loadingForecastData = false;
+        renderForecastInputs();
+        runSimulation();
+    }
+
+    function renderForecastInputs() {
+        renderCapitalSource();
+        const rateLabel = document.getElementById('rateLabel');
+        rateLabel.textContent = portfolio ? formatRate(portfolio.annualRatePct) + ' годовых' : '—';
+
+        const actual = inflationData?.actual;
+        const forecast = inflationData?.forecast;
+        document.getElementById('inflationLabel').textContent = actual ? formatRate(actual.annualRatePct) : '—';
+        document.getElementById('inflationPeriod').textContent = actual
+            ? new Date(`${actual.month}-01T00:00:00Z`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+            : '';
+        document.getElementById('inflationForecastDate').textContent = forecast
+            ? new Date(`${forecast.publishedOn}T00:00:00Z`).toLocaleDateString('ru-RU', { timeZone: 'UTC' })
+            : '';
+        document.getElementById('inflationForecastSource').href = forecast?.sourceUrl
+            ?? 'https://www.cbr.ru/dkp/mp_dec/decision_key_rate/';
+
+        const rates = Object.entries(forecast?.rates ?? {}).filter(([year]) => Number(year) >= today.getFullYear());
+        if (Number.isFinite(inflationData?.targetRatePct)) {
+            rates.push(['Долгосрочный ориентир', inflationData.targetRatePct]);
         }
-        let readoutEl = document.getElementById('capitalReadoutValue');
-        if (accountsTotal > 0) {
-            readoutEl.textContent = formatCurrency(accountsTotal, 2);
-            readoutEl.classList.remove('is-stale');
-        } else {
-            readoutEl.textContent = 'Не удалось загрузить счета';
-            readoutEl.classList.add('is-stale');
+        document.getElementById('inflationForecast').hidden = !rates.length;
+        document.getElementById('inflationRates').replaceChildren(...rates.map(([label, rate]) => {
+            const row = document.createElement('div');
+            const key = document.createElement('dt');
+            const value = document.createElement('dd');
+            key.textContent = label;
+            value.textContent = formatRate(rate);
+            row.append(key, value);
+            return row;
+        }));
+
+        const notices = [];
+        if (!loadingForecastData && !actual) {
+            notices.push(forecast ? 'Фактическая инфляция недоступна. Для текущего года используется прогноз.'
+                : 'Фактическая инфляция недоступна.');
         }
-        if (capitalSource === 'accounts') {
-            document.getElementById('capitalInput').value = Math.round(accountsTotal);
-            runSimulation();
+        if (!loadingForecastData && !forecast) {
+            notices.push('Прогноз Банка России недоступен.');
+            if (actual) notices.push(Number.isFinite(inflationData.targetRatePct)
+                ? 'Для следующих лет применяется долгосрочный ориентир.' : 'Для следующих лет применяется фактический темп.');
         }
+        if (inflationData?.actualStale || inflationData?.forecastStale) {
+            notices.push('Используются последние сохранённые данные.');
+        }
+        const notice = document.getElementById('inflationNotice');
+        notice.textContent = notices.join(' ');
+        notice.hidden = !notices.length;
+    }
+
+    function renderCapitalSource() {
+        const fromAccounts = capitalSource === 'accounts';
+        document.getElementById('srcAccountsBtn').classList.toggle('active', fromAccounts);
+        document.getElementById('srcManualBtn').classList.toggle('active', !fromAccounts);
+        const input = document.getElementById('capitalInput');
+        const readout = document.getElementById('capitalReadout');
+        const value = document.getElementById('capitalReadoutValue');
+        input.disabled = fromAccounts;
+        for (const button of input.parentElement.querySelectorAll('button')) button.disabled = fromAccounts;
+        if (fromAccounts) input.value = portfolio?.capital ?? '';
+        readout.style.display = fromAccounts ? 'flex' : 'none';
+        value.textContent = portfolio ? formatCurrency(portfolio.capital, 2)
+            : (loadingForecastData ? 'Загрузка…' : 'Счета недоступны');
+        value.classList.toggle('is-stale', !portfolio);
     }
 
     function setCapitalSource(source) {
         capitalSource = source;
-        document.getElementById('srcAccountsBtn').classList.toggle('active', source === 'accounts');
-        document.getElementById('srcManualBtn').classList.toggle('active', source === 'manual');
-        let input = document.getElementById('capitalInput');
-        let readout = document.getElementById('capitalReadout');
-        if (source === 'accounts') {
-            input.disabled = true;
-            input.value = Math.round(accountsTotal);
-            readout.style.display = 'flex';
-        } else {
-            input.disabled = false;
-            readout.style.display = 'none';
-        }
+        renderCapitalSource();
         runSimulation();
     }
 
@@ -506,7 +595,7 @@
     /* ── Custom number stepper (replaces native spin buttons) ────────── */
     function stepNumberInput(id, dir, after) {
         let input = document.getElementById(id);
-        if (!input) return;
+        if (!input || input.disabled) return;
         let step = parseFloat(input.step) || 1;
         let min = input.min !== '' ? parseFloat(input.min) : -Infinity;
         let max = input.max !== '' ? parseFloat(input.max) : Infinity;
@@ -515,72 +604,6 @@
         input.value = next;
         input.dispatchEvent(new Event('input', { bubbles: true }));
         if (typeof after === 'function') after();
-    }
-
-    /* ── Simulation engine ───────────────────────────────────────────
-       Monthly step:
-         balance += balance * (annualRate/12)      // interest accrues on whatever is left
-         balance -= currentMonthlySpend             // living costs
-         balance += currentMonthlySalary            // monthly income (salary)
-         balance -= one-off events scheduled this month
-       Every 12 months: currentMonthlySpend *= (1 + inflation), currentMonthlySalary *= (1 + inflation)
-    ------------------------------------------------------------------- */
-    function simulate({ capital, monthlySpend, monthlySalary, annualRatePct, inflationPct, events }) {
-        let rateMonthly = annualRatePct / 100 / 12;
-        let inflation = inflationPct / 100;
-        let balance = capital;
-        let spend = monthlySpend;
-        let salary = monthlySalary || 0;
-
-        let series = [{ month: 0, nominal: balance, real: balance }];
-        let depletionMonth = null;
-        let yearlySpendTotals = [];
-        let yearlySalaryTotals = [];
-        let currentYearSpend = 0;
-        let currentYearSalary = 0;
-
-        for (let m = 1; m <= MONTHS_HORIZON; m++) {
-            balance += balance * rateMonthly;
-            balance -= spend;
-            balance += salary;
-            currentYearSpend += spend;
-            currentYearSalary += salary;
-
-            let evThisMonth = events.filter(e => e.month === m);
-            for (let e of evThisMonth) balance -= (e.amount || 0);
-
-            if (depletionMonth === null && balance <= 0) {
-                depletionMonth = m;
-                balance = 0;
-            }
-
-            if (m % 12 === 0) {
-                yearlySpendTotals.push(currentYearSpend);
-                yearlySalaryTotals.push(currentYearSalary);
-                currentYearSpend = 0;
-                currentYearSalary = 0;
-                spend *= (1 + inflation);
-                salary *= (1 + inflation);
-            }
-
-            let realFactor = Math.pow(1 + inflation, m / 12);
-            series.push({ month: m, nominal: balance, real: balance / realFactor });
-
-            if (depletionMonth !== null) {
-                // continue filling remaining months at 0 for clean chart, but stop computing further
-                for (let mm = m + 1; mm <= MONTHS_HORIZON; mm++) {
-                    series.push({ month: mm, nominal: 0, real: 0 });
-                }
-                break;
-            }
-        }
-
-        return {
-            series,
-            depletionMonth,
-            firstYearSpend: yearlySpendTotals[0] || monthlySpend * 12,
-            firstYearSalary: yearlySalaryTotals[0] || salary * 12
-        };
     }
 
     function monthsToYearsLabel(months) {
@@ -594,56 +617,61 @@
 
     /* ── Main render ──────────────────────────────────────────────── */
     function runSimulation() {
-        let capital = parseFloat(document.getElementById('capitalInput').value) || 0;
-        let monthlySpend = parseFloat(document.getElementById('spendInput').value) || 0;
-        let monthlySalary = parseFloat(document.getElementById('salaryInput').value) || 0;
-        let annualRatePct = parseFloat(document.getElementById('rateSlider').value) || 0;
-        let inflationPct = parseFloat(document.getElementById('inflationSlider').value) || 0;
-
+        const monthlySpend = Math.max(0, Number(document.getElementById('spendInput').value) || 0);
+        const monthlySalary = Math.max(0, Number(document.getElementById('salaryInput').value) || 0);
         document.getElementById('spendLabel').textContent = formatCurrency(monthlySpend) + ' / мес';
         document.getElementById('salaryLabel').textContent = formatCurrency(monthlySalary) + ' / мес';
-        document.getElementById('rateLabel').textContent = annualRatePct.toFixed(1) + '% годовых';
-        document.getElementById('inflationLabel').textContent = inflationPct.toFixed(1) + '% в год';
 
-        let result = simulate({ capital, monthlySpend, monthlySalary, annualRatePct, inflationPct, events });
+        const ready = Boolean(portfolio && hasInflationData());
+        document.getElementById('forecastDetails').hidden = !ready;
+        document.getElementById('forecastChartCard').hidden = !ready;
+        document.getElementById('retryForecastBtn').hidden = loadingForecastData || ready;
 
-        renderResultHero(result, { capital, monthlySpend, monthlySalary, annualRatePct, inflationPct });
-        renderChart(result);
+        if (!ready) {
+            document.getElementById('resultHeadline').textContent = loadingForecastData
+                ? 'Загружаем данные…' : 'Прогноз пока недоступен';
+            document.getElementById('resultSub').textContent = loadingForecastData
+                ? 'Получаем ставки по счетам и данные об инфляции.' : 'Для расчёта нужны ставки по счетам и данные об инфляции.';
+            const chip = document.getElementById('statusChip');
+            chip.className = 'status-chip status-warn';
+            chip.textContent = loadingForecastData ? 'Загрузка' : 'Данные недоступны';
+            return;
+        }
+
+        const capital = capitalSource === 'accounts' ? portfolio.capital
+            : Math.max(0, Number(document.getElementById('capitalInput').value) || 0);
+        const result = runwayForecast.simulate({
+            capital, monthlySpend, monthlySalary, portfolio, inflation: inflationData, events, today, monthsHorizon: MONTHS_HORIZON
+        });
+
+        renderResultHero(result, { capital, monthlySpend, monthlySalary });
+        if (typeof Chart === 'function') renderChart(result);
         renderMilestones(result);
     }
 
     function renderResultHero(result, params) {
-        let { series, depletionMonth, firstYearSpend } = result;
+        let { depletionMonth, firstYearSpend, firstYearSalary, monthlyYieldNow } = result;
         let chip = document.getElementById('statusChip');
         let headline = document.getElementById('resultHeadline');
         let sub = document.getElementById('resultSub');
         let fill = document.getElementById('runwayFill');
         let meterRight = document.getElementById('runwayMeterRight');
 
-        let monthlyYieldNow = params.capital * (params.annualRatePct / 100 / 12);
         document.getElementById('tileMonthlyYield').textContent = formatCurrency(monthlyYieldNow);
-        let firstYearSalary = result.firstYearSalary || 0;
         document.getElementById('tileFirstYearSpend').textContent = firstYearSalary > 0
             ? `${formatCompact(firstYearSpend)} / ${formatCompact(firstYearSalary)}`
             : formatCompact(firstYearSpend);
 
-        // break-even rate: annual rate at which interest alone covers net monthly burn (spend minus salary) forever
-        let netMonthlySpend = params.monthlySpend - (params.monthlySalary || 0);
+        // Annual rate needed to cover the current monthly shortfall at the starting balance.
+        let netMonthlySpend = Math.max(0, params.monthlySpend - params.monthlySalary);
         let breakEvenRate = params.capital > 0 ? (netMonthlySpend * 12 / params.capital) * 100 : 0;
         document.getElementById('tileBreakEvenRate').textContent = params.capital > 0 ? breakEvenRate.toFixed(1) + '%' : '—';
 
         if (depletionMonth === null) {
-            // Money never runs out within horizon — check if it's truly sustainable (balance trend not collapsing)
-            let last = series[series.length - 1];
-            let isGrowingOrStable = last.nominal >= params.capital * 0.5;
-            chip.className = 'status-chip status-eternal';
-            chip.innerHTML = '<i class="fas fa-infinity"></i><span>Бессрочно</span>';
-            headline.textContent = isGrowingOrStable
-                ? 'Денег хватит навсегда'
-                : `Хватит дольше, чем на ${monthsToYearsLabel(MONTHS_HORIZON)}`;
-            sub.textContent = isGrowingOrStable
-                ? 'Проценты на остаток покрывают траты быстрее, чем инфляция их разгоняет — капитал не уменьшается в долгую.'
-                : 'За горизонт 50 лет капитал не закончился, хотя постепенно снижается — на самом дальнем участке возможен дефицит.';
+            chip.className = 'status-chip status-safe';
+            chip.innerHTML = '<i class="fas fa-shield-heart"></i><span>В пределах горизонта</span>';
+            headline.textContent = `Хватит как минимум на ${monthsToYearsLabel(MONTHS_HORIZON)}`;
+            sub.textContent = '';
             fill.style.width = '100%';
             fill.style.background = 'linear-gradient(90deg, var(--emerald), #34D399)';
             meterRight.textContent = '50+ лет';
@@ -663,10 +691,9 @@
             chip.innerHTML = `<i class="fas ${levelIcon}"></i><span>${level}</span>`;
             headline.textContent = `Хватит на ${durationLabel}`;
 
-            let today = new Date();
             let depletionDate = new Date(today.getFullYear(), today.getMonth() + depletionMonth, 1);
             let dateLabel = depletionDate.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
-            sub.textContent = `При текущих тратах и инфляции деньги закончатся примерно в ${dateLabel}, если ничего не менять.`;
+            sub.textContent = `По этому сценарию деньги закончатся примерно в ${dateLabel}.`;
 
             fill.style.width = pct + '%';
             fill.style.background = years >= 20
@@ -802,8 +829,6 @@
         document.getElementById('spendSlider').value = Math.min(v, 500000);
         runSimulation();
     });
-    document.getElementById('rateSlider').addEventListener('input', runSimulation);
-    document.getElementById('inflationSlider').addEventListener('input', runSimulation);
     document.getElementById('salarySlider').addEventListener('input', function() {
         document.getElementById('salaryInput').value = this.value;
         runSimulation();
@@ -817,9 +842,8 @@
     document.getElementById('addEventBtn').addEventListener('click', addEvent);
 
     /* ── Boot ─────────────────────────────────────────────────────── */
-    setCapitalSource('accounts');
-    fetchAccountsTotal();
-    runSimulation();
+    document.getElementById('retryForecastBtn').addEventListener('click', loadForecastData);
+    loadForecastData();
 </script>
 </body>
 </html>

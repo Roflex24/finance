@@ -2,6 +2,12 @@ package my.help.finance;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManagerFactory;
+import my.help.finance.avito.entity.Apartment;
+import my.help.finance.cian.entity.CianApartment;
+import my.help.finance.invest.bond.BondDailyData;
+import my.help.finance.invest.bond.BondDailyDataRepository;
+import my.help.finance.invest.deposit.DepositRateEntity;
+import my.help.finance.invest.deposit.DepositRateRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,6 +17,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +38,82 @@ class FinanceApplicationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired my.help.finance.avito.repository.ApartmentRepository avito;
     @Autowired my.help.finance.cian.repository.CianApartmentRepository cian;
+    @Autowired BondDailyDataRepository bonds;
+    @Autowired DepositRateRepository depositRates;
     @LocalServerPort int port;
+
+    @Test
+    void assetSandboxPageAndBrowserResourcesAreAvailable() throws Exception {
+        var client = HttpClient.newHttpClient();
+        String root = "http://localhost:" + port;
+        var page = client.send(HttpRequest.newBuilder(URI.create(root + "/page/asset-sandbox")).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(page.statusCode()).isEqualTo(200);
+        assertThat(page.body()).contains("Песочница активов", "/css/asset-sandbox.css", "/js/asset-sandbox.js");
+        for (String resource : List.of("/css/asset-sandbox.css", "/js/asset-sandbox.js", "/js/runway-forecast.js")) {
+            var response = client.send(HttpRequest.newBuilder(URI.create(root + resource)).build(),
+                    HttpResponse.BodyHandlers.discarding());
+            assertThat(response.statusCode()).as(resource).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void sandboxCatalogueUsesLatestStoredQuotesAndDistinguishesPropertySources() throws Exception {
+        LocalDate date = LocalDate.now();
+        var archivedBond = bonds.save(catalogBond("OLD", date.minusDays(1), 1000, 960));
+        var quote = bonds.save(catalogBond("CURRENT", date, 500, 920));
+        var archivedDeposit = depositRates.save(new DepositRateEntity(null, "Архивный банк", 20.0, null, date.minusDays(1)));
+        var offer = depositRates.save(new DepositRateEntity(null, "Банк", 14.5, "В конце срока", date));
+        var avitoListing = avito.save(Apartment.builder().avitoId("90001").title("Авито квартира").price(5_000_000L).build());
+        var cianListing = cian.save(CianApartment.builder().cianId("90001").title("Циан квартира").price(6_000_000L)
+                .currency("RUB").url("https://nn.cian.ru/sale/flat/90001/").build());
+        var usdListing = cian.save(CianApartment.builder().cianId("90002").title("Циан USD").price(100_000L).currency("USD").build());
+
+        try {
+            var client = HttpClient.newHttpClient();
+            var bond = catalogItems(client, "bond");
+            assertThat(bond).extracting(row -> row.path("id").asText()).containsExactly("bond:CURRENT");
+            assertThat(bond.get(0).path("asOf").asText()).isEqualTo(date.toString());
+            assertThat(bond.get(0).path("price").decimalValue()).isEqualByComparingTo("460.00");
+            assertThat(bond.get(0).path("annualRatePct").decimalValue()).isEqualByComparingTo("12.5");
+
+            var deposits = catalogItems(client, "deposit");
+            assertThat(deposits).extracting(row -> row.path("name").asText()).containsExactly("Банк");
+            assertThat(deposits.get(0).path("price").isNull()).isTrue();
+            assertThat(deposits.get(0).path("annualRatePct").decimalValue()).isEqualByComparingTo("14.5");
+
+            var properties = catalogItems(client, "property");
+            assertThat(properties).extracting(row -> row.path("id").asText()).containsExactly("avito:90001", "cian:90001");
+            assertThat(properties.get(0).path("price").asLong()).isEqualTo(5_000_000L);
+            assertThat(properties.get(1).path("annualRatePct").isNull()).isTrue();
+            assertThat(properties.get(1).path("sourceUrl").asText()).isEqualTo("https://nn.cian.ru/sale/flat/90001/");
+        } finally {
+            bonds.deleteAllById(List.of(archivedBond.getId(), quote.getId()));
+            depositRates.deleteAllById(List.of(archivedDeposit.getId(), offer.getId()));
+            avito.deleteById(avitoListing.getId());
+            cian.deleteAllById(List.of(cianListing.getId(), usdListing.getId()));
+        }
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode catalogItems(HttpClient client, String type) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/asset-sandbox/catalog?type=" + type)).build();
+        var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        return JSON.readTree(response.body());
+    }
+
+    private static BondDailyData catalogBond(String code, LocalDate date, int faceValue, double quote) {
+        var bond = new BondDailyData();
+        bond.setSecid(code);
+        bond.setIsin("ISIN-" + code);
+        bond.setShortname(code);
+        bond.setDate(date);
+        bond.setMaturityDate(date.plusYears(2).toString());
+        bond.setFaceValue(faceValue);
+        bond.setPrice(quote);
+        bond.setYield(12.5);
+        return bond;
+    }
 
     @Test
     void importsFavoriteApartmentsOnceAndPreservesDetailedFields() throws Exception {

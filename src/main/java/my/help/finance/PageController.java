@@ -35,6 +35,11 @@ public class PageController {
         return "finance/runway";
     }
 
+    @GetMapping("/page/asset-sandbox")
+    public String assetSandboxPage() {
+        return "finance/asset-sandbox";
+    }
+
     @GetMapping("/page/invest")
     public String investPage() {
         return "finance/invest";

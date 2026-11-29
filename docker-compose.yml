@@ -4,8 +4,10 @@ services:
       context: .
     ports:
       - "8081:8080"
+      - "127.0.0.1:9081:9081"
     environment:
       SERVER_PORT: 8080
+      BACKUP_ADDRESS: 0.0.0.0
       HOME_URL: ${HOME_URL:-http://localhost:8080/}
       DB_URL: jdbc:postgresql://finance-db:5432/finance
       DB_USER: finance

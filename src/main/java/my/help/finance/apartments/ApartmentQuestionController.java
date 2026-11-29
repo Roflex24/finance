@@ -23,9 +23,7 @@ import java.util.List;
 public class ApartmentQuestionController {
     private final ApartmentQuestionRepository repository;
 
-    public record CreateQuestionRequest(String text, String description) {}
-
-    public record UpdateQuestionRequest(String text, Boolean completed, String description) {}
+    public record QuestionRequest(String text, String description) {}
 
     @GetMapping
     public List<ApartmentQuestion> list() {
@@ -34,7 +32,7 @@ public class ApartmentQuestionController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApartmentQuestion create(@RequestBody CreateQuestionRequest request) {
+    public ApartmentQuestion create(@RequestBody QuestionRequest request) {
         ApartmentQuestion question = new ApartmentQuestion();
         question.setText(validateText(request.text()));
         question.setDescription(ApartmentListDescription.normalize(request.description()));
@@ -50,17 +48,14 @@ public class ApartmentQuestionController {
 
     @PutMapping("/{id}")
     @Transactional
-    public ApartmentQuestion update(@PathVariable Long id, @RequestBody UpdateQuestionRequest request) {
-        if (request.text() == null && request.completed() == null && request.description() == null) {
-            throw new BusinessValidationException("Укажите текст вопроса, его описание или статус");
+    public ApartmentQuestion update(@PathVariable Long id, @RequestBody QuestionRequest request) {
+        if (request.text() == null && request.description() == null) {
+            throw new BusinessValidationException("Укажите текст вопроса или его описание");
         }
 
         ApartmentQuestion question = findForUpdate(id);
         if (request.text() != null) {
             question.setText(validateText(request.text()));
-        }
-        if (request.completed() != null) {
-            question.setCompleted(request.completed());
         }
         if (request.description() != null) {
             question.setDescription(ApartmentListDescription.normalize(request.description()));

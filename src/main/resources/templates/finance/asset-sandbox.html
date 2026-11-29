@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Песочница активов — Финансовый менеджер</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/asset-sandbox.css">
+    <script id="sandboxChartLibrary" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" async></script>
+    <script src="/js/runway-forecast.js" defer></script>
+    <script src="/js/asset-sandbox.js" defer></script>
+</head>
+<body>
+<main class="layout">
+    <nav class="page-nav" aria-label="Навигация">
+        <a class="button secondary" href="/page/runway"><span aria-hidden="true">←</span> На сколько хватит</a>
+        <a class="button secondary" href="/page/finance">К финансам</a>
+    </nav>
+
+    <header class="page-heading">
+        <h1>Песочница активов</h1>
+        <p>Спланируйте покупки и вложения и оцените, сколько денег останется свободными.</p>
+    </header>
+
+    <dl class="overview" aria-label="Итоги плана" aria-live="polite">
+        <div class="metric">
+            <dt>Капитал из «Финансов»</dt>
+            <dd id="sandboxCapital">—</dd>
+        </div>
+        <div class="metric">
+            <dt>Запланировано вложить</dt>
+            <dd id="sandboxTotalValue">0 ₽</dd>
+        </div>
+        <div class="metric metric-balance">
+            <dt>Свободный остаток</dt>
+            <dd id="sandboxFreeCash">—</dd>
+        </div>
+        <div class="metric">
+            <dt>Средний доход в месяц</dt>
+            <dd id="sandboxMonthlyIncome">0 ₽</dd>
+            <dd class="metric-note"><span id="sandboxAnnualIncome">0 ₽</span> в год</dd>
+        </div>
+    </dl>
+    <p class="notice" id="sandboxBudgetNotice" role="status" hidden></p>
+
+    <section class="panel plan-panel" aria-labelledby="planTitle">
+        <header class="panel-heading">
+            <div>
+                <h2 id="planTitle">План вложений</h2>
+                <p class="muted">Черновик сохраняется в этом браузере.</p>
+            </div>
+            <div class="plan-actions">
+                <button id="openCatalogBtn" class="button primary" type="button" aria-haspopup="dialog" aria-controls="catalogDialog">Выбрать из базы</button>
+                <button id="addManualAsset" class="button secondary" type="button"><span aria-hidden="true">+</span> Свой актив</button>
+            </div>
+        </header>
+        <p class="empty-state muted" id="sandboxEmpty">Добавьте актив из базы или укажите свой.</p>
+        <div class="assets" id="sandboxAssets"></div>
+        <p class="notice" id="sandboxAmountNotice" role="status" hidden>Проверьте выделенные суммы, ставки и количество облигаций.</p>
+        <p class="notice" id="sandboxStorageNotice" role="status" hidden>Сохранение черновика в браузере недоступно.</p>
+    </section>
+
+    <section class="panel inflation-panel" aria-labelledby="inflationTitle">
+        <header class="panel-heading">
+            <div>
+                <h2 id="inflationTitle">Покупательная способность</h2>
+                <p class="muted">Исходный капитал и свободный остаток в сегодняшних рублях.</p>
+            </div>
+            <button id="retrySandboxDataBtn" class="button secondary" type="button" hidden>Обновить данные</button>
+        </header>
+        <dl class="inflation-sources">
+            <div>
+                <dt><a class="source-link" href="https://www.cbr.ru/hd_base/infl/" target="_blank" rel="noopener">Фактическая инфляция</a></dt>
+                <dd id="sandboxActual">—</dd>
+            </div>
+            <div>
+                <dt><a class="source-link" id="sandboxForecastSource" href="https://www.cbr.ru/dkp/mp_dec/decision_key_rate/" target="_blank" rel="noopener">Прогноз Банка России</a></dt>
+                <dd id="sandboxForecast">—</dd>
+            </div>
+        </dl>
+        <p class="notice" id="sandboxInflationNotice" role="status" hidden></p>
+        <table class="inflation-table" aria-labelledby="inflationTitle">
+            <thead>
+            <tr><th scope="col">Горизонт</th><th scope="col">Исходный капитал</th><th scope="col">Свободный остаток</th></tr>
+            </thead>
+            <tbody id="sandboxInflationRows"></tbody>
+        </table>
+        <p class="muted inflation-empty" id="sandboxInflationEmpty" role="status">Загружаем капитал и инфляцию…</p>
+        <figure id="sandboxInflationChartFigure" class="inflation-chart" hidden>
+            <figcaption>Динамика покупательной способности</figcaption>
+            <div class="inflation-chart-wrap">
+                <canvas id="sandboxInflationChart" role="img" aria-label="Покупательная способность на 10 лет в сегодняшних рублях"></canvas>
+            </div>
+        </figure>
+    </section>
+</main>
+
+<dialog id="catalogDialog" class="catalog-dialog" aria-labelledby="catalogTitle">
+    <div class="catalog-shell">
+        <header class="catalog-header">
+            <h2 id="catalogTitle">Активы из базы</h2>
+            <button id="closeCatalogBtn" class="button secondary catalog-close" type="button" aria-label="Закрыть каталог" title="Закрыть каталог">×</button>
+        </header>
+        <div class="catalog-controls">
+            <div class="catalog-types" id="catalogTypes" role="group" aria-label="Тип актива">
+                <button class="button secondary" type="button" data-catalog-type="bond" aria-pressed="true">Облигации</button>
+                <button class="button secondary" type="button" data-catalog-type="deposit" aria-pressed="false">Вклады</button>
+                <button class="button secondary" type="button" data-catalog-type="property" aria-pressed="false">Недвижимость</button>
+            </div>
+            <label class="field">Поиск
+                <input id="catalogSearch" type="search" placeholder="Название, код или адрес" autocomplete="off" autofocus>
+            </label>
+        </div>
+        <div class="catalog-body">
+            <p id="catalogStatus" class="muted" role="status"></p>
+            <div id="catalogActions" class="catalog-actions" hidden>
+                <button id="retryCatalogBtn" class="button secondary" type="button" hidden>Повторить загрузку</button>
+                <a id="catalogSource" class="source-link" hidden></a>
+            </div>
+            <ul id="catalogResults" class="catalog-results" aria-label="Результаты поиска"></ul>
+        </div>
+        <footer class="catalog-footer">
+            <p id="catalogFeedback" class="muted" role="status" aria-atomic="true"></p>
+            <button id="finishCatalogBtn" class="button primary" type="button">К плану</button>
+        </footer>
+    </div>
+</dialog>
+
+<template id="assetRowTemplate">
+    <article class="asset-row">
+        <header class="asset-heading">
+            <div>
+                <h3 data-asset-title></h3>
+                <p class="muted" data-asset-detail></p>
+                <a class="source-link" data-asset-source target="_blank" rel="noopener" hidden>Открыть источник</a>
+            </div>
+            <button type="button" class="button remove" data-remove-asset aria-label="Удалить актив из плана" title="Удалить актив из плана">×</button>
+        </header>
+        <div class="asset-fields">
+            <label class="field" data-asset-field="name" hidden>Название
+                <input name="name" type="text" placeholder="Например, гараж" autocomplete="off">
+            </label>
+            <label class="field" data-asset-field="value">
+                <span data-asset-label="value">Сумма вложения, ₽</span>
+                <input name="value" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">
+            </label>
+            <label class="field" data-asset-field="quantity" hidden>Количество, шт.
+                <input name="quantity" type="number" inputmode="numeric" min="1" step="1">
+            </label>
+            <label class="field" data-asset-field="rate" hidden>Ставка, % годовых
+                <input name="rate" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
+            </label>
+            <label class="field" data-asset-field="monthlyIncome" hidden>Доход в месяц, ₽
+                <input name="monthlyIncome" type="number" inputmode="decimal" step="0.01" placeholder="0">
+            </label>
+        </div>
+        <footer class="asset-total"><span>Запланировано</span><strong data-asset-outlay></strong></footer>
+    </article>
+</template>
+</body>
+</html>

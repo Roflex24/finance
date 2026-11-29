@@ -27,9 +27,6 @@ public class ApartmentQuestion {
     @Column(columnDefinition = "text")
     private String description;
 
-    @Column(nullable = false)
-    private boolean completed;
-
     @JsonIgnore
     @Column(name = "sort_order")
     private Integer sortOrder;
