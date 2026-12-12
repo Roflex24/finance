@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import my.help.finance.common.exception.BusinessValidationException;
 import my.help.finance.common.exception.ResourceNotFoundException;
 import my.help.finance.general.dto.BankCashbackSummaryDto;
+import my.help.finance.general.dto.CashbackBatchRq;
 import my.help.finance.general.dto.CashbackRq;
 import my.help.finance.general.dto.CashbackRs;
 import my.help.finance.general.entity.Account;
@@ -75,6 +76,23 @@ public class CashbackService {
 
     @Transactional
     public CashbackRs updateCashback(Long id, CashbackRq rq) {
+        return updateCashback(id, rq.category(), rq.percentage());
+    }
+
+    @Transactional
+    public List<CashbackRs> updateCashbacks(List<CashbackBatchRq.Update> updates) {
+        Set<Long> ids = new HashSet<>();
+        List<CashbackRs> saved = new ArrayList<>(updates.size());
+        for (CashbackBatchRq.Update update : updates) {
+            if (!ids.add(update.id())) {
+                throw new BusinessValidationException("Повторяющийся ID кешбека: " + update.id());
+            }
+            saved.add(updateCashback(update.id(), update.category(), update.percentage()));
+        }
+        return saved;
+    }
+
+    private CashbackRs updateCashback(Long id, String category, BigDecimal percentage) {
         log.info("Updating cashback with id: {}", id);
 
         Cashback existingCashback = cashbackRepository.findById(id)
@@ -85,8 +103,8 @@ public class CashbackService {
             throw new BusinessValidationException("Cannot update cashback for non-card account");
         }
 
-        existingCashback.setCategory(rq.category());
-        existingCashback.setPercentage(rq.percentage());
+        existingCashback.setCategory(category);
+        existingCashback.setPercentage(percentage);
 
         Cashback updatedCashback = cashbackRepository.save(existingCashback);
         log.info("Cashback updated successfully with id: {}", id);
@@ -118,7 +136,8 @@ public class CashbackService {
         for (Account account : cardAccounts) {
             List<CashbackRs> accountCashbacks = getCashbacksByAccount(account.getId());
             if (!accountCashbacks.isEmpty()) {
-                cashbacksByBank.put(account.getBankName(), accountCashbacks);
+                cashbacksByBank.computeIfAbsent(account.getBankName(), bank -> new ArrayList<>())
+                        .addAll(accountCashbacks);
             }
         }
 
@@ -131,7 +150,8 @@ public class CashbackService {
             Map<String, BigDecimal> cashbackByCategory = cashbacks.stream()
                     .collect(Collectors.toMap(
                             CashbackRs::category,
-                            CashbackRs::percentage
+                            CashbackRs::percentage,
+                            BigDecimal::max
                     ));
 
             Optional<CashbackRs> bestCashback = cashbacks.stream()
@@ -139,7 +159,7 @@ public class CashbackService {
 
             summary.add(new BankCashbackSummaryDto(
                     bankName,
-                    cashbacks.size(),
+                    cashbackByCategory.size(),
                     bestCashback.map(CashbackRs::percentage).orElse(BigDecimal.ZERO),
                     bestCashback.map(CashbackRs::category).orElse("Нет"),
                     cashbackByCategory,

@@ -24,11 +24,11 @@ Compose создаёт собственные сеть и тома. PostgreSQL �
 
 ```powershell
 docker compose up -d finance-db
-.\mvnw.cmd test
 .\mvnw.cmd spring-boot:run
 ```
 
-На Linux/macOS используйте `sh ./mvnw`. Сборка JAR: `./mvnw.cmd package` в Windows.
+Для запуска в Linux/macOS используйте `sh ./mvnw spring-boot:run`.
+Для сборки JAR выполните `.\mvnw.cmd package` в PowerShell или `sh ./mvnw package` в Linux/macOS.
 Настройки подключения: `DB_URL`, `DB_USER`, `DB_PASSWORD`; порт приложения: `SERVER_PORT`.
 По умолчанию схема создаётся Hibernate (`DDL_AUTO=update`), Liquibase выключен.
 Миграции схемы сохранены в `src/main/resources/db/changelog`.

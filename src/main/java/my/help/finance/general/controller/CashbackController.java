@@ -3,6 +3,7 @@ package my.help.finance.general.controller;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import my.help.finance.general.dto.CashbackBatchRq;
 import my.help.finance.general.dto.CashbackRq;
 import my.help.finance.general.service.CashbackService;
 import my.help.finance.general.dto.BankCashbackSummaryDto;
@@ -46,6 +47,11 @@ public class CashbackController {
             @PathVariable Long id,
             @Valid @RequestBody CashbackRq rq) {
         return cashbackService.updateCashback(id, rq);
+    }
+
+    @PutMapping("/batch")
+    public List<CashbackRs> updateCashbacks(@Valid @RequestBody CashbackBatchRq rq) {
+        return cashbackService.updateCashbacks(rq.updates());
     }
 
     @DeleteMapping("/{id}")

@@ -22,6 +22,28 @@
         <p>Спланируйте покупки и вложения и оцените, сколько денег останется свободными.</p>
     </header>
 
+    <section class="panel plan-controls" aria-label="Управление планами">
+        <div class="plan-controls-row">
+            <label class="field plan-selector">
+                <span class="plan-selector-label">Текущий план</span>
+                <span class="plan-select-wrap">
+                    <select id="sandboxPlanSelect" disabled>
+                        <option>Загружаем планы…</option>
+                    </select>
+                </span>
+            </label>
+            <div class="plan-actions plan-picker-actions">
+                <button id="sandboxCreatePlan" class="button primary" type="button" aria-haspopup="dialog" aria-controls="sandboxPlanDialog" disabled><span aria-hidden="true">+</span> Новый план</button>
+                <button id="sandboxRenamePlan" class="button secondary" type="button" aria-label="Переименовать план" aria-haspopup="dialog" aria-controls="sandboxPlanDialog" disabled>Переименовать</button>
+                <button id="sandboxDeletePlan" class="button secondary danger" type="button" aria-label="Удалить план" disabled>Удалить</button>
+            </div>
+        </div>
+        <div class="plan-storage">
+            <p class="muted" id="sandboxStorageNotice" role="status">Загружаем планы из базы…</p>
+            <button id="sandboxRetryPlans" class="button secondary" type="button" hidden>Повторить</button>
+        </div>
+    </section>
+
     <dl class="overview" aria-label="Итоги плана" aria-live="polite">
         <div class="metric">
             <dt>Капитал из «Финансов»</dt>
@@ -45,19 +67,15 @@
 
     <section class="panel plan-panel" aria-labelledby="planTitle">
         <header class="panel-heading">
-            <div>
-                <h2 id="planTitle">План вложений</h2>
-                <p class="muted">Черновик сохраняется в этом браузере.</p>
-            </div>
+            <h2 id="planTitle">План вложений</h2>
             <div class="plan-actions">
-                <button id="openCatalogBtn" class="button primary" type="button" aria-haspopup="dialog" aria-controls="catalogDialog">Выбрать из базы</button>
-                <button id="addManualAsset" class="button secondary" type="button"><span aria-hidden="true">+</span> Свой актив</button>
+                <button id="openCatalogBtn" class="button primary" type="button" aria-haspopup="dialog" aria-controls="catalogDialog" disabled>Выбрать из базы</button>
+                <button id="addManualAsset" class="button secondary" type="button" disabled><span aria-hidden="true">+</span> Свой актив</button>
             </div>
         </header>
-        <p class="empty-state muted" id="sandboxEmpty">Добавьте актив из базы или укажите свой.</p>
+        <p class="empty-state muted" id="sandboxEmpty" hidden>Добавьте актив из базы или укажите свой.</p>
         <div class="assets" id="sandboxAssets"></div>
         <p class="notice" id="sandboxAmountNotice" role="status" hidden>Проверьте выделенные суммы, ставки и количество облигаций.</p>
-        <p class="notice" id="sandboxStorageNotice" role="status" hidden>Сохранение черновика в браузере недоступно.</p>
     </section>
 
     <section class="panel inflation-panel" aria-labelledby="inflationTitle">
@@ -94,6 +112,19 @@
         </figure>
     </section>
 </main>
+
+<dialog id="sandboxPlanDialog" class="plan-dialog" aria-labelledby="sandboxPlanDialogTitle">
+    <form id="sandboxPlanForm" class="plan-form" method="dialog">
+        <h2 id="sandboxPlanDialogTitle">Новый план</h2>
+        <label class="field">Название плана
+            <input id="sandboxPlanName" type="text" autocomplete="off" required autofocus>
+        </label>
+        <div class="plan-actions">
+            <button id="sandboxCancelPlan" class="button secondary" type="button">Отмена</button>
+            <button id="sandboxSubmitPlan" class="button primary" type="submit">Создать</button>
+        </div>
+    </form>
+</dialog>
 
 <dialog id="catalogDialog" class="catalog-dialog" aria-labelledby="catalogTitle">
     <div class="catalog-shell">

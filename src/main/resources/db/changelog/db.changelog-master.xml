@@ -12,4 +12,5 @@
     <include file="db/changelog/20261124-2-apartment-prompt-templates.xml"/>
     <include file="db/changelog/20261124-4-apartment-list-descriptions.xml"/>
     <include file="db/changelog/20261124-5-remove-apartment-question-completed.sql"/>
+    <include file="db/changelog/20261212-1-asset-sandbox-plan-workspace.xml"/>
 </databaseChangeLog>

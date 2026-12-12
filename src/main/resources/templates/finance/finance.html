@@ -832,6 +832,42 @@
             padding-top: 16px;
             border-top: 1px solid var(--border);
         }
+        #allCashbacksModal .modal-content {
+            display: flex;
+            flex-direction: column;
+        }
+        #allCashbacksModal .modal-header { flex-shrink: 0; }
+        #allCashbacksForm {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        #allCashbacksFields {
+            border: 0;
+            padding: 0;
+            margin: 0;
+            min-width: 0;
+            min-height: 0;
+            overflow: auto;
+        }
+        #allCashbacksForm .modal-buttons { flex-shrink: 0; }
+        .cashback-editor-table { table-layout: fixed; }
+        .cashback-editor-table th:first-child { width: 25%; }
+        .cashback-editor-table th:nth-child(3) { width: 6rem; }
+        .cashback-editor-table th:last-child { width: 3rem; }
+        .cashback-editor-table td:first-child {
+            padding-left: 0;
+            overflow-wrap: anywhere;
+        }
+        .cashback-editor-table .form-group { margin: 0; }
+        .cashback-editor-table input { padding: 8px; }
+        @media (max-width: 560px) {
+            #allCashbacksModal { padding: 12px; }
+            #allCashbacksModal .modal-content { padding: 16px; }
+            .cashback-editor-table th, .cashback-editor-table td { padding-inline: 3px; }
+            .cashback-editor-table th:nth-child(3) { width: 4.5rem; }
+            .cashback-editor-table th:last-child { width: 2rem; }
+        }
         .deposit-fields {
             background: rgba(16,185,129,0.04);
             border: 1px solid rgba(16,185,129,0.15);
@@ -1232,7 +1268,7 @@
                 <textarea id="comment" rows="2" placeholder="Опционально..."></textarea>
             </div>
             <div class="modal-buttons">
-                <button type="button" class="btn-ghost" onclick="closeAccountModal()">Отмена</button>
+                <button type="button" class="btn-ghost" onclick="closeAccountModal()">Закрыть</button>
                 <button type="submit" class="btn-primary">Сохранить</button>
             </div>
         </form>
@@ -1247,7 +1283,6 @@
             <button class="close-modal" onclick="closeCashbackModal()">×</button>
         </div>
         <form id="cashbackForm">
-            <input type="hidden" id="cashbackId">
             <input type="hidden" id="cashbackAccountId">
             <div class="form-group">
                 <label>Банк</label>
@@ -1255,18 +1290,18 @@
             </div>
             <div class="form-group">
                 <label>Категория *</label>
-                <input type="text" id="cashbackCategory" required placeholder="Супермаркеты, Такси, Рестораны...">
+                <input type="text" id="cashbackCategory" required maxlength="255" placeholder="Супермаркеты, Такси, Рестораны...">
             </div>
             <div class="form-group">
                 <label>Процент *</label>
                 <div class="pct-input-wrap">
                     <button type="button" class="pct-btn pct-btn-dec" onclick="stepPct('cashbackPercentage',-1)"><i class="fas fa-minus"></i></button>
-                    <input type="number" id="cashbackPercentage" step="1" min="1" max="100" required placeholder="5" class="pct-input">
+                    <input type="number" id="cashbackPercentage" step="0.01" min="0.01" max="100" required placeholder="5" class="pct-input">
                     <button type="button" class="pct-btn pct-btn-inc" onclick="stepPct('cashbackPercentage',1)"><i class="fas fa-plus"></i></button>
                 </div>
             </div>
             <div class="modal-buttons">
-                <button type="button" class="btn-ghost" onclick="closeCashbackModal()">Отмена</button>
+                <button type="button" class="btn-ghost" onclick="closeCashbackModal()">Закрыть</button>
                 <button type="submit" class="btn-primary">Сохранить</button>
             </div>
         </form>
@@ -1274,15 +1309,20 @@
 </div>
 
 <!-- ── Modal: All Cashbacks ─────────────────────────── -->
-<div id="allCashbacksModal" class="modal">
+<div id="allCashbacksModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="allCashbacksTitle">
     <div class="modal-content wide">
         <div class="modal-header">
-            <h3>Все кешбеки</h3>
-            <button class="close-modal" onclick="closeAllCashbacksModal()">×</button>
+            <h3 id="allCashbacksTitle">Все кешбеки</h3>
+            <button type="button" class="close-modal" aria-label="Закрыть" onclick="closeAllCashbacksModal()">×</button>
         </div>
-        <div id="allCashbacksContainer">
-            <div class="loader-state">Загрузка...</div>
-        </div>
+        <form id="allCashbacksForm">
+            <fieldset id="allCashbacksFields" aria-label="Кешбеки">
+                <div id="allCashbacksContainer"></div>
+            </fieldset>
+            <div class="modal-buttons">
+                <button type="submit" class="btn-primary" disabled>Сохранить кешбеки</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -1357,12 +1397,12 @@
     /* ── Percentage stepper helper ─────────────────────────────────── */
     function stepPct(fieldId, delta) {
         const el = document.getElementById(fieldId);
-        if (!el) return;
+        if (!el || el.readOnly) return;
         let val = parseFloat(el.value) || 0;
         let min = parseFloat(el.min) || 0;
         let max = parseFloat(el.max) || Infinity;
         val = Math.min(max, Math.max(min, val + delta));
-        el.value = delta % 1 !== 0 ? val.toFixed(2) : val;
+        el.value = delta % 1 !== 0 ? val.toFixed(2) : Number(val.toFixed(2));
         el.dispatchEvent(new Event('input'));
     }
 
@@ -1391,6 +1431,10 @@
     function formatCurrency(amount) {
         let num = parseFloat(amount) || 0;
         return new Intl.NumberFormat('ru-RU', { style:'currency', currency:'RUB', minimumFractionDigits:2 }).format(num);
+    }
+    const cashbackPercentageFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+    function formatCashbackPercentage(percentage) {
+        return cashbackPercentageFormat.format(percentage) + '%';
     }
     function escapeHtml(str) {
         if (!str) return '';
@@ -1525,9 +1569,9 @@
     }
 
     /* ── Stacked bar chart ──────────────────────────────────────────── */
-    async function loadStackedBarChartFromBackend() {
+    async function loadStackedBarChartFromBackend({ background = false } = {}) {
         try {
-            showLoading(true);
+            if (!background) showLoading(true);
             const res = await fetch(`${API_HISTORY}/dynamics/monthly`);
             if (!res.ok) throw new Error();
             dynamicsData = await res.json();
@@ -1602,17 +1646,20 @@
         } catch(e) {
             console.error('Stacked bar chart error:', e);
         } finally {
-            showLoading(false);
+            if (!background) showLoading(false);
         }
     }
 
     /* ── Accounts table ─────────────────────────────────────────────── */
-    function renderAccountsTable(accounts, isHistorical) {
+    function renderAccountsTable(accounts, isHistorical, preserveExpanded = false) {
         let container = document.getElementById('accountsTableContainer');
         if (!accounts || !accounts.length) {
             container.innerHTML = `<div class="empty-state"><i class="fas fa-inbox"></i><p>${isHistorical ? 'Нет счетов за период' : 'Нет счетов. Создайте первый!'}</p></div>`;
             return;
         }
+        const expandedRows = new Set(preserveExpanded
+            ? Array.from(container.querySelectorAll('.detail-row.show'), row => row.id)
+            : []);
         let html = `<table class="accounts-table"><thead><tr>
             <th style="width:28px"></th>
             <th>Банк</th>
@@ -1629,17 +1676,18 @@
             let typeDesc  = TYPE_DESC[acc.type] || acc.type;
             let typeClass = TYPE_CLASS[acc.type] || 'type-card';
             let isExpandable = acc.type === 'CARD' || DEPOSIT_LIKE_TYPES.includes(acc.type) || acc.type === 'INVESTMENT';
+            const isExpanded = expandedRows.has(`detail-row-${acc.id}`);
             let dis = isHistorical ? 'disabled style="opacity:0.3;cursor:not-allowed"' : '';
             let cashBtn;
             if (acc.type === 'CARD' && !isHistorical) {
-                cashBtn = `<button class="act-btn act-btn-cash" title="Добавить кешбек" onclick="event.stopPropagation();openAddCashbackModal(${acc.id},'${escapeHtml(acc.bankName)}')"><i class="fas fa-percent"></i></button>`;
+                cashBtn = `<button class="act-btn act-btn-cash" title="Добавить кешбек" onclick="openAddCashbackModal(${acc.id}, this.closest('tr').querySelector('.bank-name').textContent)"><i class="fas fa-percent"></i></button>`;
             } else if (acc.type === 'INVESTMENT' && !isHistorical) {
                 cashBtn = `<button class="act-btn act-btn-cash" title="Добавить бумагу" onclick="event.stopPropagation();openAddSecurityModal(${acc.id},'${escapeHtml(acc.bankName)}')"><i class="fas fa-plus"></i></button>`;
             } else {
                 cashBtn = `<button class="act-btn" style="visibility:hidden" disabled><i class="fas fa-percent"></i></button>`;
             }
             let expandIcon = isExpandable
-                ? `<i class="fas fa-chevron-right expand-icon" id="expand-icon-${acc.id}"></i>`
+                ? `<i class="fas fa-chevron-right expand-icon${isExpanded ? ' rotated' : ''}" id="expand-icon-${acc.id}"></i>`
                 : `<i class="fas fa-lock" style="color:var(--text-3);font-size:0.68rem;opacity:0.4"></i>`;
             let rowClick = isExpandable ? `toggleExpandDetails(${acc.id})` : 'return false';
             html += `
@@ -1657,7 +1705,7 @@
                     </div>
                 </td>
             </tr>
-            <tr class="detail-row" id="detail-row-${acc.id}">
+            <tr class="detail-row${isExpanded ? ' show' : ''}" id="detail-row-${acc.id}">
                 <td colspan="6" class="detail-cell">
                     <div class="detail-inner" id="cashbacks-${acc.id}">
                         ${acc.type === 'CARD' ? renderCashbacksList(acc.cashbacks, acc.id, isHistorical)
@@ -1686,10 +1734,10 @@
         let dis = isHistorical ? 'disabled style="opacity:0.4"' : '';
         let chips = cashbacks.map(cb => `
             <div class="cashback-chip">
-                ${escapeHtml(cb.category)}&nbsp;<span class="pct">${parseInt(cb.percentage)}%</span>
+                ${escapeHtml(cb.category)}&nbsp;<span class="pct">${formatCashbackPercentage(cb.percentage)}</span>
                 <div class="chip-actions">
-                    <button class="chip-btn" title="Изменить" onclick="editCashback(${cb.id},${accountId})" ${dis}><i class="fas fa-pen"></i></button>
-                    <button class="chip-btn" title="Удалить"  onclick="deleteCashback(${cb.id})" ${dis}><i class="fas fa-times"></i></button>
+                    <button class="chip-btn" title="Изменить" onclick="openAllCashbacksModal(${accountId}, ${cb.id})" ${dis}><i class="fas fa-pen"></i></button>
+                    <button class="chip-btn" title="Удалить"  onclick="deleteCashback(${cb.id}, ${accountId})" ${dis}><i class="fas fa-times"></i></button>
                 </div>
             </div>`).join('');
         return `<div class="cashbacks-label"><i class="fas fa-percent"></i> Кешбеки</div><div class="cashback-chips">${chips}</div>`;
@@ -1737,11 +1785,11 @@
         let html = `<table class="cashback-table"><thead><tr><th>Банк</th><th>Категорий</th><th>Лучший</th><th>Категории</th></tr></thead><tbody>`;
         for (let b of summary) {
             let cats = '';
-            if (b.cashbackByCategory) for (let [cat, perc] of Object.entries(b.cashbackByCategory)) cats += `<span class="cashback-badge-chip">${escapeHtml(cat)}: ${parseInt(perc)}%</span>`;
+            if (b.cashbackByCategory) for (let [cat, perc] of Object.entries(b.cashbackByCategory)) cats += `<span class="cashback-badge-chip">${escapeHtml(cat)}: ${formatCashbackPercentage(perc)}</span>`;
             html += `<tr>
                 <td><span class="bank-name">${escapeHtml(b.bankName)}</span></td>
                 <td><span style="color:var(--text-2)">${b.totalCashbackCategories || 0}</span></td>
-                <td><span class="best-pct">${parseInt(b.bestCashbackPercentage || 0)}%</span><br><small style="color:var(--text-3);font-size:0.72rem">${escapeHtml(b.bestCashbackCategory || '—')}</small></td>
+                <td><span class="best-pct">${formatCashbackPercentage(b.bestCashbackPercentage || 0)}</span><br><small style="color:var(--text-3);font-size:0.72rem">${escapeHtml(b.bestCashbackCategory || '—')}</small></td>
                 <td>${cats || '—'}</td>
             </tr>`;
         }
@@ -1804,31 +1852,53 @@
         showToast('Актуальные данные', 'info');
     }
 
-    async function fetchSummaryAndAccounts() {
+    async function fetchSummaryAndAccounts({ background = false } = {}) {
         try {
-            showLoading(true);
+            if (!background) showLoading(true);
             let [sumRes, accRes, csRes] = await Promise.all([
                 fetch(`${API_BASE}/summary`),
                 fetch(`${API_BASE}/accounts`),
                 fetch(`${API_BASE}/cashbacks/summary`)
             ]);
-            if (!sumRes.ok) throw new Error();
+            if (!sumRes.ok || !accRes.ok) throw new Error();
             let summary = await sumRes.json(), accounts = await accRes.json();
+            if (isHistoryMode) return;
             document.getElementById('totalAmountDisplay').innerHTML = formatCurrency(summary.totalAmount || 0);
             updateCharts(summary);
-            renderAccountsTable(accounts, false);
+            renderAccountsTable(accounts, false, background);
             if (csRes.ok) { let cs = await csRes.json(); renderCashbackSummary(cs); document.getElementById('cashbackSummarySection').style.display = 'block'; }
             else document.getElementById('cashbackSummarySection').style.display = 'none';
         } catch(e) { showToast('Ошибка загрузки: ' + e.message, 'error'); }
-        finally { showLoading(false); }
+        finally { if (!background) showLoading(false); }
+    }
+
+    async function refreshCashbackViews(accountIds) {
+        try {
+            const [listResponse, summaryResponse] = await Promise.all([
+                fetch(`${API_BASE}/cashbacks`),
+                fetch(`${API_BASE}/cashbacks/summary`)
+            ]);
+            if (!listResponse.ok || !summaryResponse.ok) throw new Error();
+            const [cashbacks, summary] = await Promise.all([listResponse.json(), summaryResponse.json()]);
+            if (isHistoryMode) return;
+            for (const id of accountIds) {
+                const details = document.getElementById(`cashbacks-${id}`);
+                if (details) {
+                    details.innerHTML = renderCashbacksList(cashbacks.filter(cashback => cashback.accountId === id), id, false);
+                }
+            }
+            renderCashbackSummary(summary);
+            document.getElementById('cashbackSummarySection').style.display = 'block';
+        } catch (error) {
+            console.error('Cashback refresh failed:', error);
+            showToast('Не удалось обновить сводку кешбеков', 'warning');
+        }
     }
 
     async function createAccount(data) { let r = await fetch(`${API_BASE}/accounts`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
     async function updateAccount(id, data) { let r = await fetch(`${API_BASE}/accounts/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
     async function deleteAccount(id) { if (!confirm('Удалить счёт?')) return; let r = await fetch(`${API_BASE}/accounts/${id}`, { method:'DELETE' }); if (r.ok) { await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Удалено', 'success'); } else showToast('Ошибка', 'error'); }
     async function createCashback(data) { let r = await fetch(`${API_BASE}/cashbacks`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
-    async function updateCashback(id, data) { let r = await fetch(`${API_BASE}/cashbacks/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
-    async function deleteCashback(id) { if (!confirm('Удалить кешбек?')) return; let r = await fetch(`${API_BASE}/cashbacks/${id}`, { method:'DELETE' }); if (r.ok) { await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Кешбек удалён', 'success'); } else showToast('Ошибка', 'error'); }
     async function createSecurity(data) { let r = await fetch(`${API_BASE}/securities`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
     async function updateSecurity(id, data) { let r = await fetch(`${API_BASE}/securities/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }); if (!r.ok) throw new Error(); return r.json(); }
     async function deleteSecurity(id) { if (!confirm('Удалить бумагу?')) return; let r = await fetch(`${API_BASE}/securities/${id}`, { method:'DELETE' }); if (r.ok) { await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Бумага удалена', 'success'); } else showToast('Ошибка', 'error'); }
@@ -1868,7 +1938,13 @@
         }
         document.getElementById('accountModal').classList.add('active');
     }
-    function closeAccountModal() { document.getElementById('accountModal').classList.remove('active'); document.getElementById('type').disabled = false; document.getElementById('typeLockBadge').style.display = 'none'; showDepositFields(null); }
+    function closeAccountModal() {
+        if (document.querySelector('#accountForm [type="submit"]').disabled) return;
+        document.getElementById('accountModal').classList.remove('active');
+        document.getElementById('type').disabled = false;
+        document.getElementById('typeLockBadge').style.display = 'none';
+        showDepositFields(null);
+    }
     function updateAmountFieldForType(type) {
         // Для INVESTMENT сумма считается автоматически из бумаг — поле блокируем
         let isInvestment = type === 'INVESTMENT';
@@ -1898,29 +1974,17 @@
         document.getElementById('depositInterestRate').required = show;
     }
     function openAddCashbackModal(accountId, bankName) {
-        document.getElementById('cashbackModalTitle').innerText = 'Добавить кешбек';
-        document.getElementById('cashbackId').value         = '';
         document.getElementById('cashbackAccountId').value  = accountId;
         document.getElementById('cashbackBankName').value   = bankName;
         document.getElementById('cashbackCategory').value   = '';
         document.getElementById('cashbackPercentage').value = '';
         document.getElementById('cashbackModal').classList.add('active');
+        document.getElementById('cashbackCategory').focus();
     }
-    async function editCashback(id, accountId) {
-        let res = await fetch(`${API_BASE}/cashbacks`);
-        let list = await res.json();
-        let cb = list.find(x => x.id === id);
-        if (cb) {
-            document.getElementById('cashbackModalTitle').innerText  = 'Редактировать кешбек';
-            document.getElementById('cashbackId').value              = cb.id;
-            document.getElementById('cashbackAccountId').value       = accountId;
-            document.getElementById('cashbackBankName').value        = cb.bankName;
-            document.getElementById('cashbackCategory').value        = cb.category;
-            document.getElementById('cashbackPercentage').value      = cb.percentage;
-            document.getElementById('cashbackModal').classList.add('active');
-        }
+    function closeCashbackModal() {
+        if (document.querySelector('#cashbackForm [type="submit"]').disabled) return;
+        document.getElementById('cashbackModal').classList.remove('active');
     }
-    function closeCashbackModal() { document.getElementById('cashbackModal').classList.remove('active'); }
 
     function showBondFields(show) {
         document.getElementById('bondFields').style.display = show ? 'block' : 'none';
@@ -1988,26 +2052,158 @@
         catch(e) { showToast('Ошибка: ' + e.message, 'error'); }
         finally { showLoading(false); }
     });
-    async function openAllCashbacksModal() {
-        if (isHistoryMode) { showToast('Недоступно в историческом режиме', 'warning'); return; }
-        document.getElementById('allCashbacksModal').classList.add('active');
-        let res = await fetch(`${API_BASE}/cashbacks`);
-        let list = await res.json();
-        let cont = document.getElementById('allCashbacksContainer');
-        if (!list.length) { cont.innerHTML = '<div class="empty-state">Нет кешбеков</div>'; return; }
-        let html = `<table class="cashback-table"><thead><tr><th>Банк</th><th>Категория</th><th>%</th><th>Действия</th></tr></thead><tbody>`;
-        for (let cb of list) html += `<tr>
-            <td><span class="bank-name">${escapeHtml(cb.bankName)}</span></td>
-            <td style="color:var(--text-2)">${escapeHtml(cb.category)}</td>
-            <td><span class="best-pct">${parseInt(cb.percentage)}%</span></td>
-            <td><div class="action-btns">
-                <button class="act-btn act-btn-edit" onclick="editCashback(${cb.id},${cb.accountId});closeAllCashbacksModal()"><i class="fas fa-pen"></i></button>
-                <button class="act-btn act-btn-del"  onclick="deleteCashback(${cb.id});closeAllCashbacksModal()"><i class="fas fa-trash"></i></button>
-            </div></td>
-        </tr>`;
-        cont.innerHTML = html + '</tbody></table>';
+    const allCashbacksModal = document.getElementById('allCashbacksModal');
+    const allCashbacksForm = document.getElementById('allCashbacksForm');
+    const allCashbacksFields = document.getElementById('allCashbacksFields');
+    const allCashbacksContainer = document.getElementById('allCashbacksContainer');
+    const saveCashbacksButton = allCashbacksForm.querySelector('button[type="submit"]');
+    const cashbackRows = new Map();
+    let cashbackListRequest;
+
+    function getCashbackChanges() {
+        const changes = [];
+        for (const [id, { categoryInput, percentageInput }] of cashbackRows) {
+            const category = categoryInput.value.trim();
+            const percentage = percentageInput.valueAsNumber;
+            if (category !== categoryInput.defaultValue.trim() || percentage !== Number(percentageInput.defaultValue)) {
+                changes.push({ id, category, percentage });
+            }
+        }
+        return changes;
     }
-    function closeAllCashbacksModal() { document.getElementById('allCashbacksModal').classList.remove('active'); }
+
+    function updateCashbackSaveButton() {
+        saveCashbacksButton.disabled = allCashbacksFields.disabled || !getCashbackChanges().length;
+    }
+
+    function renderCashbackEditor(cashbacks) {
+        if (!cashbacks.length) {
+            allCashbacksContainer.innerHTML = '<div class="empty-state">Нет кешбеков</div>';
+            return;
+        }
+        const rows = cashbacks.map(cashback => `<tr data-cashback-id="${cashback.id}">
+            <td><span class="bank-name">${escapeHtml(cashback.bankName)}</span></td>
+            <td><div class="form-group">
+                <input type="text" name="category" aria-label="Категория кешбека" required maxlength="255">
+            </div></td>
+            <td><div class="form-group">
+                <input type="number" name="percentage" aria-label="Процент кешбека" min="0.01" step="0.01" required>
+            </div></td>
+            <td>
+                <button type="button" class="act-btn act-btn-del" title="Удалить кешбек" aria-label="Удалить кешбек"
+                    onclick="deleteCashback(${cashback.id}, ${cashback.accountId})"><i class="fas fa-trash"></i></button>
+            </td>
+        </tr>`).join('');
+        allCashbacksContainer.innerHTML = `<table class="cashback-table cashback-editor-table">
+            <thead><tr><th>Банк</th><th>Категория</th><th>%</th><th></th></tr></thead>
+            <tbody>${rows}</tbody>
+        </table>`;
+        for (const row of allCashbacksContainer.querySelectorAll('tbody tr')) {
+            const categoryInput = row.querySelector('[name="category"]');
+            const percentageInput = row.querySelector('[name="percentage"]');
+            cashbackRows.set(Number(row.dataset.cashbackId), { row, categoryInput, percentageInput });
+        }
+        cashbacks.forEach(setSavedCashback);
+    }
+
+    function setSavedCashback(cashback) {
+        const { categoryInput, percentageInput } = cashbackRows.get(cashback.id);
+        categoryInput.defaultValue = categoryInput.value = cashback.category;
+        percentageInput.defaultValue = percentageInput.value = cashback.percentage;
+    }
+
+    async function openAllCashbacksModal(accountId = null, focusId = null) {
+        if (isHistoryMode) { showToast('Недоступно в историческом режиме', 'warning'); return; }
+        if (allCashbacksModal.classList.contains('active')) return;
+        const title = document.getElementById('allCashbacksTitle');
+        title.textContent = accountId ? 'Кешбеки карты' : 'Все кешбеки';
+        allCashbacksModal.classList.add('active');
+        allCashbacksModal.querySelector('.close-modal').focus();
+        allCashbacksContainer.innerHTML = '<div class="loader-state">Загрузка...</div>';
+        const request = new AbortController();
+        cashbackListRequest = request;
+        try {
+            const path = accountId ? `/cashbacks/account/${accountId}` : '/cashbacks';
+            const response = await fetch(API_BASE + path, { signal: request.signal });
+            if (!response.ok) throw new Error();
+            const cashbacks = await response.json();
+            if (request.signal.aborted) return;
+            if (accountId && cashbacks.length) title.textContent = 'Кешбеки · ' + cashbacks[0].bankName;
+            renderCashbackEditor(cashbacks);
+            cashbackRows.get(focusId)?.categoryInput.focus();
+        } catch (error) {
+            if (!request.signal.aborted) allCashbacksContainer.innerHTML = '<div class="empty-state">Не удалось загрузить кешбеки</div>';
+        }
+    }
+
+    function closeAllCashbacksModal() {
+        if (allCashbacksFields.disabled) return;
+        if (getCashbackChanges().length && !confirm('Закрыть окно без сохранения изменений?')) return;
+        cashbackListRequest?.abort();
+        cashbackRows.clear();
+        updateCashbackSaveButton();
+        allCashbacksModal.classList.remove('active');
+    }
+
+    allCashbacksForm.addEventListener('input', ({ target }) => {
+        if (target.name === 'category') {
+            target.setCustomValidity(target.value.trim() ? '' : 'Введите категорию кешбека');
+        }
+        updateCashbackSaveButton();
+    });
+
+    allCashbacksForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (allCashbacksFields.disabled) return;
+        const updates = getCashbackChanges();
+        if (!updates.length) return;
+        allCashbacksFields.disabled = true;
+        updateCashbackSaveButton();
+        try {
+            const response = await fetch(`${API_BASE}/cashbacks/batch`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ updates })
+            });
+            if (!response.ok) throw new Error();
+            const saved = await response.json();
+            saved.forEach(setSavedCashback);
+            showToast('Кешбеки сохранены', 'success');
+            await refreshCashbackViews(new Set(saved.map(cashback => cashback.accountId)));
+        } catch (error) {
+            showToast('Не удалось сохранить кешбеки', 'error');
+        } finally {
+            allCashbacksFields.disabled = false;
+            updateCashbackSaveButton();
+        }
+    });
+
+    async function deleteCashback(id, accountId) {
+        if (allCashbacksFields.disabled || !confirm('Удалить кешбек?')) return;
+        const editorRow = cashbackRows.get(id);
+        if (editorRow) {
+            allCashbacksFields.disabled = true;
+            updateCashbackSaveButton();
+        }
+        try {
+            const response = await fetch(`${API_BASE}/cashbacks/${id}`, { method: 'DELETE' });
+            if (!response.ok) throw new Error();
+            if (editorRow) {
+                cashbackRows.delete(id);
+                editorRow.row.remove();
+                if (!cashbackRows.size) renderCashbackEditor([]);
+            }
+            showToast('Кешбек удалён', 'success');
+            await refreshCashbackViews([accountId]);
+        } catch (error) {
+            showToast('Не удалось удалить кешбек', 'error');
+        } finally {
+            if (editorRow) {
+                allCashbacksFields.disabled = false;
+                updateCashbackSaveButton();
+            }
+        }
+    }
 
     window.editAccount = async (id) => {
         let r = await fetch(`${API_BASE}/accounts/${id}`);
@@ -2027,6 +2223,8 @@
     });
     document.getElementById('accountForm').addEventListener('submit', async(e) => {
         e.preventDefault();
+        const submitButton = e.currentTarget.querySelector('button[type="submit"]');
+        if (submitButton.disabled) return;
         let id   = document.getElementById('accountId').value;
         let type = document.getElementById('type').value;
         let amount = type === 'INVESTMENT' ? (parseFloat(document.getElementById('amount').value) || 0) : parseFloat(document.getElementById('amount').value);
@@ -2036,21 +2234,53 @@
             let ipDate = document.getElementById('depositInterestPaymentDate').value, ir = document.getElementById('depositInterestRate').value;
             payload.depositInfoDto = { endDate: endDate || null, interestPaymentDate: ipDate || null, interestRate: ir ? parseFloat(ir) : null };
         }
-        try { showLoading(true); if (id) await updateAccount(parseInt(id), payload); else await createAccount(payload); closeAccountModal(); await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Сохранено', 'success'); }
-        catch(e) { showToast('Ошибка: ' + e.message, 'error'); }
-        finally { showLoading(false); }
+        submitButton.disabled = true;
+        try {
+            if (id) await updateAccount(Number(id), payload);
+            else await createAccount(payload);
+            showToast('Счёт сохранён', 'success');
+            await Promise.all([
+                fetchSummaryAndAccounts({ background: true }),
+                loadStackedBarChartFromBackend({ background: true })
+            ]);
+        } catch (error) {
+            showToast('Не удалось сохранить счёт', 'error');
+            return;
+        } finally {
+            submitButton.disabled = false;
+        }
+        if (!id) closeAccountModal();
     });
     document.getElementById('cashbackForm').addEventListener('submit', async(e) => {
         e.preventDefault();
-        let id = document.getElementById('cashbackId').value;
-        let payload = { accountId: parseInt(document.getElementById('cashbackAccountId').value), category: document.getElementById('cashbackCategory').value.trim(), percentage: parseInt(document.getElementById('cashbackPercentage').value) };
-        try { showLoading(true); if (id) await updateCashback(parseInt(id), payload); else await createCashback(payload); closeCashbackModal(); await fetchSummaryAndAccounts(); await loadStackedBarChartFromBackend(); await loadAvailableSnapshots(); showToast('Кешбек сохранён', 'success'); }
-        catch(e) { showToast('Ошибка: ' + e.message, 'error'); }
-        finally { showLoading(false); }
+        const submitButton = e.currentTarget.querySelector('button[type="submit"]');
+        if (submitButton.disabled) return;
+        const categoryInput = document.getElementById('cashbackCategory');
+        const percentageInput = document.getElementById('cashbackPercentage');
+        const category = categoryInput.value.trim();
+        if (!category) {
+            showToast('Введите категорию кешбека', 'warning');
+            categoryInput.focus();
+            return;
+        }
+        const accountId = Number(document.getElementById('cashbackAccountId').value);
+        const payload = { accountId, category, percentage: percentageInput.valueAsNumber };
+        submitButton.disabled = categoryInput.readOnly = percentageInput.readOnly = true;
+        try {
+            await createCashback(payload);
+            categoryInput.value = percentageInput.value = '';
+            showToast('Кешбек добавлен', 'success');
+            await refreshCashbackViews([accountId]);
+        } catch (error) {
+            showToast('Не удалось добавить кешбек', 'error');
+        } finally {
+            submitButton.disabled = categoryInput.readOnly = percentageInput.readOnly = false;
+            categoryInput.focus();
+        }
     });
 
     document.getElementById('createAccountBtn').onclick  = () => openAccountModal('Создание счёта');
-    document.getElementById('viewAllCashbacksBtn').onclick = openAllCashbacksModal;
+    document.getElementById('viewAllCashbacksBtn').onclick = () => openAllCashbacksModal();
     document.getElementById('loadHistoryBtn').onclick     = loadHistoricalData;
     document.getElementById('saveSnapshotBtn').onclick = async () => {
         if (!confirm('Создать снапшот финансовых данных за прошлый месяц?')) return;
